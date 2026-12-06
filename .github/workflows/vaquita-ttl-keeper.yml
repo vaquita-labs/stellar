@@ -100,7 +100,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          pnpm --filter @vaquita/reconciler ttl:keeper -- --artifact "artifacts/ttl-keeper-${TARGET_ENVIRONMENT}.json" > /dev/null
+          # Absolute path: pnpm --filter runs the script from apps/reconciler,
+          # so a relative path would land outside the root artifacts folder.
+          pnpm --filter @vaquita/reconciler ttl:keeper -- --artifact "${GITHUB_WORKSPACE}/artifacts/ttl-keeper-${TARGET_ENVIRONMENT}.json" > /dev/null
 
       - name: Write Step Summary
         if: always() && steps.gate.outputs.should_run == 'true'
@@ -116,6 +118,7 @@ jobs:
             echo
           } >> "${GITHUB_STEP_SUMMARY}"
           if [ -f "${artifact}" ]; then
+            # tee: the same report goes to the run Summary and to the job log.
             node -e '
               const a = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
               const list = (xs) => (xs && xs.length ? xs.join(", ") : "none");
@@ -128,9 +131,9 @@ jobs:
               for (const t of a.transactions ?? []) if (t.hash) console.log(`- ${t.action} ${t.ok ? "ok" : "FAILED"}: ${t.hash}`);
               for (const w of a.warnings ?? []) console.log(`- Warning: ${w}`);
               for (const f of a.failures ?? []) console.log(`- **Failure:** ${f}`);
-            ' "${artifact}" >> "${GITHUB_STEP_SUMMARY}"
+            ' "${artifact}" | tee -a "${GITHUB_STEP_SUMMARY}"
           else
-            echo "- Artifact: not created; inspect the logs." >> "${GITHUB_STEP_SUMMARY}"
+            echo "- Artifact: not created; inspect the logs." | tee -a "${GITHUB_STEP_SUMMARY}"
           fi
 
       - name: Upload keeper artifact
