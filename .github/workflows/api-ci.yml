@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/api/**"
       - "apps/deployer/**"
+      - "apps/reconciler/**"
       - "packages/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -80,6 +81,12 @@ jobs:
 
       - name: Test deployer
         run: pnpm --filter @vaquita/deployer test --reporter=default --reporter=junit --outputFile="$GITHUB_WORKSPACE/test-results/deployer.xml"
+
+      - name: Typecheck reconciler
+        run: pnpm --filter @vaquita/reconciler typecheck
+
+      - name: Test reconciler
+        run: pnpm --filter @vaquita/reconciler test --reporter=default --reporter=junit --outputFile="$GITHUB_WORKSPACE/test-results/reconciler.xml"
 
       - name: Summarize test results
         if: always()
