@@ -1,0 +1,143 @@
+name: Vaquita TTL Keeper
+
+# Keeps the pool, its DeFindex vault and strategy, and every open position from
+# archiving, by restoring or extending their TTL from a dedicated keeper
+# account. Without it, an archived entry makes every deposit and withdrawal
+# carry a restore fee that the transaction sponsor rejects (issue #156).
+#
+# Weekly is enough: rent is linear in time kept alive, so the cadence does not
+# change the cost, and a 30-day threshold leaves four retries before anything
+# is close to archiving. A failed run is the alert.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: GitHub Environment to use for secrets and vars
+        required: true
+        type: choice
+        options:
+          - staging
+          - prod
+      dry_run:
+        description: Plan and price only, send nothing
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "11.5.2"
+
+jobs:
+  keeper:
+    name: TTL keeper (${{ inputs.target_environment || 'prod' }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target_environment || 'prod' }}
+    concurrency:
+      # Two runs would build transactions on the same account sequence.
+      group: vaquita-ttl-keeper-${{ inputs.target_environment || 'prod' }}
+      cancel-in-progress: false
+    env:
+      TARGET_ENVIRONMENT: ${{ inputs.target_environment || 'prod' }}
+      NODE_ENV: production
+      TTL_KEEPER_ENABLED: ${{ vars.TTL_KEEPER_ENABLED }}
+      # Manual runs follow the input. Scheduled runs are live unless the
+      # environment sets TTL_KEEPER_DRY_RUN=true.
+      KEEPER_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'true' || 'false') || (vars.TTL_KEEPER_DRY_RUN == 'true' && 'true' || 'false') }}
+      POOL_CONTRACT_ID: ${{ vars.VAQUITA_POOL_CONTRACT_ID }}
+      STELLAR_RPC_URL: ${{ vars.STELLAR_RPC_URL }}
+      STELLAR_NETWORK_PASSPHRASE: ${{ vars.STELLAR_NETWORK_PASSPHRASE }}
+      KEEPER_SECRET_KEY: ${{ secrets.KEEPER_SECRET_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      KEEPER_THRESHOLD_DAYS: ${{ vars.KEEPER_THRESHOLD_DAYS }}
+      KEEPER_EXTEND_TO_DAYS: ${{ vars.KEEPER_EXTEND_TO_DAYS }}
+      KEEPER_MAX_RUN_FEE_XLM: ${{ vars.KEEPER_MAX_RUN_FEE_XLM }}
+      KEEPER_MIN_BALANCE_XLM: ${{ vars.KEEPER_MIN_BALANCE_XLM }}
+    steps:
+      - name: Check environment gate
+        id: gate
+        run: |
+          set -euo pipefail
+          if [ "${TTL_KEEPER_ENABLED:-false}" != "true" ]; then
+            echo "should_run=false" >> "${GITHUB_OUTPUT}"
+            echo "TTL keeper disabled for ${TARGET_ENVIRONMENT}."
+            exit 0
+          fi
+          if [ -n "${KEEPER_SECRET_KEY:-}" ]; then
+            echo "::add-mask::${KEEPER_SECRET_KEY}"
+          fi
+          echo "should_run=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout
+        if: steps.gate.outputs.should_run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        if: steps.gate.outputs.should_run == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        if: steps.gate.outputs.should_run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.gate.outputs.should_run == 'true'
+        run: CI=true pnpm install --frozen-lockfile
+
+      - name: Run TTL keeper
+        if: steps.gate.outputs.should_run == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          pnpm --filter @vaquita/reconciler ttl:keeper -- --artifact "artifacts/ttl-keeper-${TARGET_ENVIRONMENT}.json" > /dev/null
+
+      - name: Write Step Summary
+        if: always() && steps.gate.outputs.should_run == 'true'
+        run: |
+          set -euo pipefail
+          artifact="artifacts/ttl-keeper-${TARGET_ENVIRONMENT}.json"
+          {
+            echo "## TTL keeper"
+            echo
+            echo "- Environment: ${TARGET_ENVIRONMENT}"
+            echo "- Trigger: ${GITHUB_EVENT_NAME}"
+            echo "- Dry run: ${KEEPER_DRY_RUN}"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+          if [ -f "${artifact}" ]; then
+            node -e '
+              const a = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+              const list = (xs) => (xs && xs.length ? xs.join(", ") : "none");
+              if (a.contracts) console.log(`- Contracts: pool ${a.contracts.pool}, vault ${a.contracts.vault ?? "none"}, strategies ${list(a.contracts.strategies)}`);
+              if (a.counts) console.log(`- Entries: A ${a.counts.A}, B ${a.counts.B}, C ${a.counts.C} (positions DB ${a.counts.positionsDb}, on-chain ${a.counts.positionsOnChain ?? "?"})`);
+              if (a.lowestRemainingDays) console.log(`- Lowest days left: A ${a.lowestRemainingDays.A ?? "-"}, B ${a.lowestRemainingDays.B ?? "-"}, C ${a.lowestRemainingDays.C ?? "-"}`);
+              if (a.planned) console.log(`- Restore: ${list(a.planned.restore)}\n- Extend: ${list(a.planned.extend)}\n- Stale positions: ${a.planned.stale.length}`);
+              if (a.estimatedFeeXlm !== undefined) console.log(`- Fee: ${a.estimatedFeeXlm} XLM`);
+              if (a.keeperBalanceXlm !== undefined && a.keeperBalanceXlm !== null) console.log(`- Keeper balance: ${a.keeperBalanceXlm} XLM`);
+              for (const t of a.transactions ?? []) if (t.hash) console.log(`- ${t.action} ${t.ok ? "ok" : "FAILED"}: ${t.hash}`);
+              for (const w of a.warnings ?? []) console.log(`- Warning: ${w}`);
+              for (const f of a.failures ?? []) console.log(`- **Failure:** ${f}`);
+            ' "${artifact}" >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "- Artifact: not created; inspect the logs." >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload keeper artifact
+        if: always() && steps.gate.outputs.should_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ttl-keeper-${{ inputs.target_environment || 'prod' }}-${{ github.run_id }}
+          path: artifacts/ttl-keeper-${{ inputs.target_environment || 'prod' }}.json
+          if-no-files-found: warn
+          retention-days: 90

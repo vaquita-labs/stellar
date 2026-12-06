@@ -8,7 +8,9 @@
     "reconcile:testnet": "tsx src/reconcile.ts",
     "reconcile:mainnet": "tsx src/reconcile.ts",
     "refresh:wallets": "tsx src/refreshWalletBalances.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "ttl:keeper": "tsx src/ttlKeeper.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^15.1.0",
@@ -19,6 +21,7 @@
   "devDependencies": {
     "@types/node": "^25.9.1",
     "tsx": "^4.22.4",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.9"
   }
 }
