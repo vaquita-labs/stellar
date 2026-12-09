@@ -28,7 +28,7 @@ import type {
 export type KeeperReport = {
   dryRun: boolean;
   latestLedger: number | null;
-  settings: (Settings & { thresholdDays: number; extendToDays: number }) | null;
+  settings: (Settings & { thresholdDays: number; extendToDays: number; sharedWasmFloorDays: number }) | null;
   contracts: { pool: string; vault: string | null; strategies: string[] };
   counts: { A: number; B: number; C: number; positionsDb: number; positionsOnChain: number | null };
   lowestRemainingDays: { A: number | null; B: number | null; C: number | null };
@@ -105,18 +105,30 @@ export const runKeeper = async (config: KeeperConfig, deps: KeeperDeps): Promise
     extendToLedgers: Math.min(daysToLedgers(config.extendToDays), archival.maxEntryTtl - 1),
     warnLedgers: daysToLedgers(config.warnDays),
   };
-  report.settings = { ...settings, thresholdDays: config.thresholdDays, extendToDays: config.extendToDays };
+  report.settings = {
+    ...settings,
+    thresholdDays: config.thresholdDays,
+    extendToDays: config.extendToDays,
+    sharedWasmFloorDays: config.sharedWasmFloorDays,
+  };
 
   // ---- Group A: pool, its vault, the vault's strategies --------------------
   const targets = new TargetSet();
   const owned = new Set<string>([config.poolId]);
   const ownedWasm = new Set<string>();
 
-  const addContract = (contractId: string, role: string, wasmHash: string | null) => {
+  const sharedFloorLedgers = daysToLedgers(config.sharedWasmFloorDays);
+
+  // Every instance is ours and kept above the threshold. The pool Wasm is only
+  // ours too. Vault and strategy Wasm is shared DeFindex code: kept above the
+  // shared floor only, and restored if it ever archives.
+  const addContract = (contractId: string, role: string, wasmHash: string | null, sharedWasm: boolean) => {
     targets.add(target('A', 'instance', `${role} ${shortId(contractId)} instance`, instanceKey(contractId)));
     if (wasmHash) {
       ownedWasm.add(wasmHash);
-      targets.add(target('A', 'code', `${role} ${shortId(contractId)} wasm ${wasmHash.slice(0, 8)}`, wasmKey(wasmHash)));
+      const label = `${role} ${shortId(contractId)} wasm ${wasmHash.slice(0, 8)}${sharedWasm ? ' (shared)' : ''}`;
+      const t = target('A', 'code', label, wasmKey(wasmHash));
+      targets.add(sharedWasm ? { ...t, floorLedgers: sharedFloorLedgers } : t);
     }
   };
 
@@ -125,7 +137,7 @@ export const runKeeper = async (config: KeeperConfig, deps: KeeperDeps): Promise
     report.failures.push(`pool ${config.poolId} has no instance on-chain`);
     return report;
   }
-  addContract(config.poolId, 'pool', pool.wasmHash);
+  addContract(config.poolId, 'pool', pool.wasmHash, false);
 
   const vaultId = typeof pool.storage.get('DeFindexVaultAddress') === 'string' ? (pool.storage.get('DeFindexVaultAddress') as string) : null;
   report.contracts.vault = vaultId;
@@ -135,7 +147,7 @@ export const runKeeper = async (config: KeeperConfig, deps: KeeperDeps): Promise
     owned.add(vaultId);
     const vault = await chain.readInstance(vaultId);
     if (!vault) report.failures.push(`vault ${vaultId} has no instance on-chain`);
-    else addContract(vaultId, 'vault', vault.wasmHash);
+    else addContract(vaultId, 'vault', vault.wasmHash, true);
 
     try {
       report.contracts.strategies = await chain.vaultStrategies(vaultId);
@@ -146,7 +158,7 @@ export const runKeeper = async (config: KeeperConfig, deps: KeeperDeps): Promise
       owned.add(strategyId);
       const strategy = await chain.readInstance(strategyId);
       if (!strategy) report.failures.push(`strategy ${strategyId} has no instance on-chain`);
-      else addContract(strategyId, 'strategy', strategy.wasmHash);
+      else addContract(strategyId, 'strategy', strategy.wasmHash, true);
     }
   }
 
@@ -276,7 +288,7 @@ export const runKeeper = async (config: KeeperConfig, deps: KeeperDeps): Promise
     const after = await chain.getEntries(ours.map((t) => t.key));
     const recheck = planActions(ours, after, await chain.latestLedger(), settings);
     for (const t of recheck.restore) report.failures.push(`${t.label}: still archived after the run`);
-    for (const t of recheck.extend) report.failures.push(`${t.label}: still under ${config.thresholdDays} days after the run`);
+    for (const t of recheck.extend) report.failures.push(`${t.label}: still under its threshold after the run`);
   }
 
   const balance = await chain.keeperBalance();

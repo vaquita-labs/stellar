@@ -65,6 +65,33 @@ describe('runKeeper', () => {
     expect(report.settings?.extendToLedgers).toBe(999_999);
   });
 
+  it('keeps every instance and the pool wasm above the threshold, shared wasm only above its floor', async () => {
+    const chain = new FakeChain();
+    for (const id of [POOL, VAULT, STRATEGY]) chain.setTtl(instanceKey(id), LATEST + 20 * DAY);
+    chain.setTtl(wasmKey(hash('a')), LATEST + 20 * DAY); // pool wasm: only ours
+    chain.setTtl(wasmKey(hash('b')), LATEST + 20 * DAY); // vault wasm: shared, above the 7-day floor
+    chain.setTtl(wasmKey(hash('c')), LATEST + 6 * DAY); // strategy wasm: shared, below the floor
+    const report = await run(chain);
+    expect(report.planned.extend.sort()).toEqual(
+      [
+        'pool CDTT…QGC4 instance',
+        'pool CDTT…QGC4 wasm aaaaaaaa',
+        'vault CB2U…UPUZ instance',
+        'strategy CDB2…ZSAP instance',
+        'strategy CDB2…ZSAP wasm cccccccc (shared)',
+      ].sort(),
+    );
+    expect(report.statuses.find((s) => s.label === 'vault CB2U…UPUZ wasm bbbbbbbb (shared)')?.status).toBe('ok');
+    expect(report.failures).toEqual([]);
+  });
+
+  it('restores an archived shared wasm', async () => {
+    const chain = new FakeChain();
+    chain.setTtl(wasmKey(hash('b')), 0);
+    const report = await run(chain);
+    expect(report.planned.restore).toEqual(['vault CB2U…UPUZ wasm bbbbbbbb (shared)']);
+  });
+
   it('restores archived entries first, then extends, in one run', async () => {
     const chain = new FakeChain();
     chain.setTtl(instanceKey(POOL), 0);
@@ -186,7 +213,13 @@ describe('parseConfig', () => {
     expect(keeper.dryRun).toBe(true);
     expect(keeper.readPositions).toBe(false);
     expect(chain.secretKey).toBeUndefined();
-    expect(keeper).toMatchObject({ thresholdDays: 30, extendToDays: 90, maxRunFeeXlm: 120, minBalanceXlm: 10 });
+    expect(keeper).toMatchObject({
+      thresholdDays: 14,
+      extendToDays: 45,
+      sharedWasmFloorDays: 7,
+      maxRunFeeXlm: 120,
+      minBalanceXlm: 10,
+    });
   });
 
   it('requires a secret and a database for a live run', () => {

@@ -6,8 +6,10 @@ name: Vaquita TTL Keeper
 # carry a restore fee that the transaction sponsor rejects (issue #156).
 #
 # Weekly is enough: rent is linear in time kept alive, so the cadence does not
-# change the cost, and a 30-day threshold leaves four retries before anything
-# is close to archiving. A failed run is the alert.
+# change the cost. Defaults: extend below 14 days to 45 days (small payments,
+# two weekly retries before anything archives). Vault and strategy Wasm is
+# DeFindex code other contracts share and keep alive: it is only extended
+# below 7 days. A failed run is the alert.
 
 on:
   schedule:
@@ -57,6 +59,7 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       KEEPER_THRESHOLD_DAYS: ${{ vars.KEEPER_THRESHOLD_DAYS }}
       KEEPER_EXTEND_TO_DAYS: ${{ vars.KEEPER_EXTEND_TO_DAYS }}
+      KEEPER_SHARED_WASM_FLOOR_DAYS: ${{ vars.KEEPER_SHARED_WASM_FLOOR_DAYS }}
       KEEPER_MAX_RUN_FEE_XLM: ${{ vars.KEEPER_MAX_RUN_FEE_XLM }}
       KEEPER_MIN_BALANCE_XLM: ${{ vars.KEEPER_MIN_BALANCE_XLM }}
     steps:

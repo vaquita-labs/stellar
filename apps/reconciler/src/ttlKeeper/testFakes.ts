@@ -20,6 +20,7 @@ export const baseConfig = (over: Partial<KeeperConfig> = {}): KeeperConfig => ({
   thresholdDays: 30,
   extendToDays: 90,
   warnDays: 30,
+  sharedWasmFloorDays: 7,
   maxRunFeeXlm: 120,
   minBalanceXlm: 10,
   batchSize: 50,
