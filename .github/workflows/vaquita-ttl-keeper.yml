@@ -96,7 +96,23 @@ jobs:
 
       - name: Install dependencies
         if: steps.gate.outputs.should_run == 'true'
-        run: CI=true pnpm install --frozen-lockfile
+        # The registry lookups behind pnpm's minimumReleaseAge check time out
+        # now and then (ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION on a package it
+        # could not reach). A lost install is a lost week for the keeper, so
+        # retry before giving up.
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            if CI=true pnpm install --frozen-lockfile; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "::warning::pnpm install failed (attempt ${attempt} of 3), retrying in $((attempt * 60))s"
+              sleep $((attempt * 60))
+            fi
+          done
+          echo "::error::pnpm install failed after 3 attempts"
+          exit 1
 
       - name: Run TTL keeper
         if: steps.gate.outputs.should_run == 'true'
