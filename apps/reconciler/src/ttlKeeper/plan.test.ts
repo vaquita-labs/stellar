@@ -18,6 +18,13 @@ describe('planActions', () => {
   const pos = target('B', 'data', 'position ab', positionKey(POOL, 'ab'.repeat(32)));
   const usdc = target('C', 'instance', 'usdc instance', instanceKey(USDC));
 
+  it('uses a target floor instead of the threshold when it has one', () => {
+    const shared = { ...target('A', 'code', 'shared wasm', wasmKey('cd'.repeat(32))), floorLedgers: 7 * DAY };
+    const states = (days: number) => [{ keyXdr: shared.keyXdr, liveUntilLedgerSeq: LATEST + days * DAY }];
+    expect(planActions([shared], states(10), LATEST, settings).extend).toEqual([]);
+    expect(planActions([shared], states(6), LATEST, settings).extend).toEqual([shared]);
+  });
+
   it('extends our contracts below 30 days, not above', () => {
     const below = planActions([poolInstance, vaultWasm], [state(poolInstance, 29), state(vaultWasm, 29)], LATEST, settings);
     expect(below.extend.map((t) => t.label)).toEqual(['pool instance', 'vault wasm']);

@@ -17,6 +17,12 @@ export type Target = {
   key: xdr.LedgerKey;
   /** Base64 XDR of `key`: the identity used to dedupe and to match RPC rows. */
   keyXdr: string;
+  /**
+   * Extend only below this many ledgers instead of the run threshold. Set on
+   * Wasm that other contracts share (DeFindex vault and strategy code): their
+   * own traffic keeps it alive, so the keeper is only a safety net.
+   */
+  floorLedgers?: number;
 };
 
 export type EntryState = {

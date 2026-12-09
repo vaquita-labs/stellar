@@ -7,6 +7,12 @@ export type KeeperConfig = {
   extendToDays: number;
   /** Third-party entries below this many days raise a warning. */
   warnDays: number;
+  /**
+   * Vault and strategy Wasm is DeFindex code other vaults and strategies share,
+   * and their traffic keeps it alive. It is extended only below this many days.
+   * The vault and strategy instances are ours and follow `thresholdDays`.
+   */
+  sharedWasmFloorDays: number;
   maxRunFeeXlm: number;
   minBalanceXlm: number;
   batchSize: number;
@@ -67,9 +73,10 @@ export const parseConfig = (env: Env): { keeper: KeeperConfig; chain: ChainConfi
     keeper: {
       poolId,
       dryRun,
-      thresholdDays: positiveNumber(env, 'KEEPER_THRESHOLD_DAYS', 30),
-      extendToDays: positiveNumber(env, 'KEEPER_EXTEND_TO_DAYS', 90),
+      thresholdDays: positiveNumber(env, 'KEEPER_THRESHOLD_DAYS', 14),
+      extendToDays: positiveNumber(env, 'KEEPER_EXTEND_TO_DAYS', 45),
       warnDays: positiveNumber(env, 'KEEPER_WARN_DAYS', 30),
+      sharedWasmFloorDays: positiveNumber(env, 'KEEPER_SHARED_WASM_FLOOR_DAYS', 7),
       maxRunFeeXlm: positiveNumber(env, 'KEEPER_MAX_RUN_FEE_XLM', 120),
       minBalanceXlm: positiveNumber(env, 'KEEPER_MIN_BALANCE_XLM', 10),
       batchSize: Math.floor(positiveNumber(env, 'KEEPER_BATCH_SIZE', 50)),
