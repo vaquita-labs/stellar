@@ -12,7 +12,8 @@ const roundDays = (ledgers: number): number => Math.round((ledgers / LEDGERS_PER
  * - An archived entry is restored. A restore already gives the network's
  *   minimum persistent TTL (120 days on mainnet), more than the 90-day target,
  *   so it is not extended in the same run.
- * - A group A or B entry with less than `thresholdLedgers` left is extended.
+ * - A group A or B entry with less than `thresholdLedgers` left is extended,
+ *   or less than its own `floorLedgers` when it has one (shared Wasm).
  * - A group C entry is never touched; below `warnLedgers` it raises a warning.
  */
 export const planActions = (
@@ -63,7 +64,7 @@ export const planActions = (
         plan.warnings.push(`${t.label}: ${status.remainingDays} days left (third party, not extended)`);
         status.status = 'below_threshold';
       }
-    } else if (remaining < settings.thresholdLedgers) {
+    } else if (remaining < (t.floorLedgers ?? settings.thresholdLedgers)) {
       status.status = 'below_threshold';
       plan.extend.push(t);
     }
