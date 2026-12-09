@@ -5,7 +5,7 @@ import { usePollar } from '@pollar/react';
 import { useTranslation } from 'react-i18next';
 import type { IconType } from 'react-icons';
 import { FiAward, FiCheckCircle, FiFileText, FiPocket, FiRepeat, FiSend, FiShield, FiTrendingUp } from 'react-icons/fi';
-import { useConfigStore } from '../../../stores';
+import { signingIntentFor, useConfigStore } from '../../../stores';
 import { AppModal, useModalPresence } from '../../molecules/AppModal';
 import { ModalMessage } from '../../molecules/ModalMessage';
 import { PressableButton } from '../../molecules/PressableButton';
@@ -34,6 +34,13 @@ function ConfirmScreen({ confirmation }: { confirmation: PendingConfirmation | n
   const custodied = wallet?.custody !== 'external';
 
   const describe = (c: PendingConfirmation): { icon: IconType; title: string; body: string } => {
+    // The app itself asked for this one (the session login): say what it is.
+    if (signingIntentFor(c.unsignedXdr) === 'session')
+      return {
+        icon: FiShield,
+        title: t('confirmTx.session.title', 'Sign in to Vaquita'),
+        body: t('confirmTx.session.body', 'A signature that proves this wallet is yours. It moves no funds.'),
+      };
     const details = c.details ?? {};
     const method = asString(details.method);
     const contractId = asString(details.contractId);

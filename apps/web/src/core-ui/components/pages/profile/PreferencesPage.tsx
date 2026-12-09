@@ -210,7 +210,7 @@ function PersistedToggleRow({
 export function PreferencesPage({ onBack }: { onBack?: () => void } = {}) {
   const { t } = useTranslation();
   const { walletAddress, network } = useConfigStore();
-  const { data, isLoading, refetch } = useProfileData();
+  const { data, isLoading, refetch } = useProfileData(undefined, { ensureSession: true });
   const { saveProfileFlags, saveProfilePreferences } = useRestProfile();
 
   // Backend-driven (from `GET /api/v1/config` → config store), no longer hardcoded.

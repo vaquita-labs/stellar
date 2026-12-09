@@ -80,10 +80,12 @@ export const toFeedbackPostResponseDTO = (row: FeedbackPost): FeedbackPostRespon
 });
 
 /** Reports this profile filed in the last hour — the input to the abuse guard. */
-export const countRecentFeedbackPosts = async (profileId: number): Promise<number> =>
+export const countRecentFeedbackPosts = async (
+  author: { profileId: number } | { walletAddress: string },
+): Promise<number> =>
   prisma.feedbackPost.count({
     where: {
-      profileId,
+      ...author,
       // No `deletedAt` filter on purpose. A run of spam that an admin has just
       // deleted is exactly the history this limit exists to remember; excluding
       // it would hand the spammer a fresh allowance for every takedown.
@@ -444,6 +446,11 @@ export const listFeedbackBoard = async ({
       // not be completed, `flagged` because the model objected, `rejected`
       // because an admin pulled it — stays off the board until a human says so.
       moderationStatus: 'approved',
+      // Every public entry shows its author's vaquitag. A row with no profile
+      // (or a profile with no vaquitag) has no one to answer for it, so it
+      // stays off the board — which also keeps legacy authorless test posts
+      // out of sight without touching the table.
+      profile: { is: { nickname: { not: null } } },
       ...(kind ? { kind } : {}),
     },
     orderBy:

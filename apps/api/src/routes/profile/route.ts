@@ -1,7 +1,7 @@
 import { normalizeAvatarConfig, resolveAvatarConfig } from '@vaquita/avatar';
 import { Router } from 'express';
 import { isNewNicknameFormatValid, isNicknameAllowed } from '../../lib/nicknamePolicy';
-import { requireWalletSession } from '../../lib/walletAuth';
+import { getOptionalSessionWallet, requireWalletSession } from '../../lib/walletAuth';
 import {
   broadcastProfileChange,
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -35,6 +35,7 @@ import {
   toProfileMapObjectsResponseDTO,
   getAcceptedPolicyVersion,
   toProfileResponseDTO,
+  toPublicProfileResponseDTO,
   toProfileRewardsResponseDTO,
   toProfileStreakResponseDTO,
 } from '@vaquita/shared';
@@ -66,7 +67,9 @@ router.get('/wallet/:walletAddress', async (req, res) => {
     getNetworkName(),
     getAcceptedPolicyVersion(profileData.id),
   ]);
-  return sendSuccess(res, toProfileResponseDTO(networkName, profileData, legalAcceptedVersion));
+  // Anyone with the address can call this (it backs other users' public cards),
+  // so it never carries the email or preferences; those are on `/data`, owner only.
+  return sendSuccess(res, toPublicProfileResponseDTO(networkName, profileData, legalAcceptedVersion));
 });
 
 router.get('/wallet/:walletAddress/data', async (req, res) => {
@@ -87,6 +90,12 @@ router.get('/wallet/:walletAddress/data', async (req, res) => {
     getNetworkName(),
     getAcceptedPolicyVersion(profileData.id),
   ]);
+  // Only the owner (session token for this very wallet) gets the private
+  // fields — email, full name, preferences, language. Anyone else, including
+  // the owner before the token exists, gets the public subset.
+  if (getOptionalSessionWallet(req) !== walletAddress) {
+    return sendSuccess(res, toPublicProfileResponseDTO(networkName, profileData, legalAcceptedVersion));
+  }
   // El `id` va sólo acá y no en el mapper: éste es el endpoint del perfil
   // propio, y los de lista devuelven muchos perfiles a la vez.
   return sendSuccess(res, {
@@ -803,7 +812,7 @@ router.get('/nickname/:nickname', async (req, res) => {
     return sendError(res, 'Profile not found', null, 404);
   }
 
-  return sendSuccess(res, toProfileResponseDTO(await getNetworkName(), profileData));
+  return sendSuccess(res, toPublicProfileResponseDTO(await getNetworkName(), profileData));
 });
 
 router.get('/', async (req, res) => {
@@ -817,7 +826,7 @@ router.get('/', async (req, res) => {
   }
 
   const networkName = await getNetworkName();
-  return sendSuccess(res, data.map((profile) => toProfileResponseDTO(networkName, profile)), '');
+  return sendSuccess(res, data.map((profile) => toPublicProfileResponseDTO(networkName, profile)), '');
 });
 
 // Builds the leaderboard row for a profile. `totalSums`/`lastSum` now hold the
@@ -835,8 +844,9 @@ const toProfileByDepositsResponseDTO = (
     const sum = depositSumsByWallet.get(wallet) ?? 0;
 
     return {
-      email: profile.email ?? '',
-      fullName: profile.full_name ?? '',
+      // Public leaderboard: the keys stay for the DTO's shape but are never filled.
+      email: '',
+      fullName: '',
       nickname: profile.nickname ?? '',
       avatarConfig: resolveAvatarConfig(profile.avatar_config, wallet),
       walletAddress: wallet,

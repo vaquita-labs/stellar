@@ -110,7 +110,7 @@ export function PushNudge() {
   const isIos = installPlatform() === 'ios';
 
   // Same read as <PushSubscriptionSync>: only an explicit `false` opts out.
-  const pushPreferred = data?.notificationPreferences?.push !== false;
+  const pushPreferred = !!data?.ownerView && data.notificationPreferences?.push !== false;
 
   /**
    * The queue turn `HomePage` took on this component's behalf, plus the direct

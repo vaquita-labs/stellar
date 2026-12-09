@@ -174,11 +174,11 @@ export type NotificationPreferenceKey = 'push' | 'email' | 'deposits' | 'streaks
 
 export type NotificationPreferences = Record<NotificationPreferenceKey, boolean>;
 
-// Mirrors the API defaults — used while the profile query is loading. Both
-// delivery channels default on; only an explicitly saved `false` turns one off.
+// Mirrors the API defaults — used while the profile query is loading. Push
+// defaults on; email is opt-in and only on once the user turns it on.
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   push: true,
-  email: true,
+  email: false,
   deposits: true,
   streaks: true,
   friends: false,
@@ -189,6 +189,10 @@ export interface ProfileResponseDTO {
    *  propio (`/profile/wallet/:w/data`), no los de lista. Es la clave de usuario
    *  del analytics — la dirección de la wallet no se usa como clave. */
   id?: string;
+  /** The API answered with the private fields (email, preferences, …): the
+   *  request carried this wallet's session token. False/undefined means the
+   *  public subset, where those fields are only defaults, not the user's. */
+  ownerView?: boolean;
   networkName: string;
   walletAddress: string;
   email: string;

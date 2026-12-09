@@ -1,9 +1,13 @@
 import { isWalletNotReady } from '@pollar/core';
 import { clientEnv } from '@/core-ui/config/clientEnv';
+import { useWalletRecoveryStore } from '@/core-ui/stores/wallet-recovery';
+import { declareSigningIntent } from '@/core-ui/stores/signing-intent';
 import { getPollarBinding } from './wallet/adapters/pollar-adapter';
 import {
   ensureWalletAddress,
+  isDeviceNotEnrolled,
   isWalletRecoveryRequired,
+  sessionSigningBlocked,
   waitForWalletReady,
   WalletNotReadyError,
   WalletRecoveryRequiredError,
@@ -22,6 +26,7 @@ import {
  */
 
 const STORAGE_KEY = 'vaquita-wallet-session';
+const DEVICE_NOT_ENROLLED_MESSAGE = 'This device is not part of your wallet yet. Get back in from the recovery screen.';
 // Renew slightly early so a token never expires mid-request.
 const EXPIRY_MARGIN_SECONDS = 60;
 
@@ -53,10 +58,21 @@ export function hasWalletSession(walletAddress: string): boolean {
   return readStoredToken(walletAddress) !== null;
 }
 
+/**
+ * The cached token for this wallet, or null. Never logs in (no wallet prompt):
+ * for reads that answer anyone but give the owner more, like the profile.
+ */
+export function getStoredWalletSessionToken(walletAddress: string): string | null {
+  return readStoredToken(walletAddress);
+}
+
 export function clearWalletSession(): void {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem(STORAGE_KEY);
 }
+
+/** Fired once a login stored a new token, so reads made without one can refetch. */
+export const WALLET_SESSION_STARTED_EVENT = 'vaquita:wallet-session-started';
 
 // An extension prompt that never shows up (blocked, hidden behind the window,
 // locked wallet) leaves signTx pending forever. Because login is single-flight,
@@ -86,6 +102,12 @@ async function loginWithWallet(walletAddress: string): Promise<string> {
   await ensureWalletAddress(client);
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    // The recovery sheet is open, or this device is known not to be enrolled:
+    // a new challenge would only stack another "Confirm this operation" over
+    // it, and the signature would be refused again. Retried once recovery ends.
+    const { open: recoveryOpen, deviceNotEnrolled } = useWalletRecoveryStore.getState();
+    if (sessionSigningBlocked({ recoveryOpen, deviceNotEnrolled }))
+      throw new WalletRecoveryRequiredError(deviceNotEnrolled ? DEVICE_NOT_ENROLLED_MESSAGE : undefined);
 
     const challengeRes = await fetch(`${base}/api/v1/auth/challenge`, {
       method: 'POST',
@@ -98,7 +120,15 @@ async function loginWithWallet(walletAddress: string): Promise<string> {
       throw new Error(challengeData?.message || 'Could not get an authentication challenge');
     }
 
-    const outcome = await withSignTimeout(client.signTx(transaction));
+    // Tells the confirmation sheet what this signature is for.
+    declareSigningIntent(transaction, 'session');
+    let outcome: Awaited<ReturnType<typeof client.signTx>>;
+    try {
+      outcome = await withSignTimeout(client.signTx(transaction));
+    } catch (err) {
+      if (isDeviceNotEnrolled(err)) useWalletRecoveryStore.getState().markDeviceNotEnrolled();
+      throw err;
+    }
     if (outcome.status === 'signed' && outcome.signedXdr) {
       const verifyRes = await fetch(`${base}/api/v1/auth/verify`, {
         method: 'POST',
@@ -115,6 +145,7 @@ async function loginWithWallet(walletAddress: string): Promise<string> {
       if (typeof window !== 'undefined') {
         const session: StoredSession = { walletAddress, token, expiresAt };
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+        window.dispatchEvent(new Event(WALLET_SESSION_STARTED_EVENT));
       }
       return token;
     }
@@ -127,6 +158,11 @@ async function loginWithWallet(walletAddress: string): Promise<string> {
     // A first account has no recovery method yet. Signing is refused on purpose
     // and the recovery screen is the next step, not a failed vaquitag.
     if (isWalletRecoveryRequired(outcome)) throw new WalletRecoveryRequiredError();
+
+    if (isDeviceNotEnrolled(outcome)) {
+      useWalletRecoveryStore.getState().markDeviceNotEnrolled();
+      throw new WalletRecoveryRequiredError(DEVICE_NOT_ENROLLED_MESSAGE);
+    }
 
     throw new Error(('details' in outcome && outcome.details) || 'The wallet did not sign the authentication challenge');
   }

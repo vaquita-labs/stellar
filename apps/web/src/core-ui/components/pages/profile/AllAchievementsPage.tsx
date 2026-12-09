@@ -24,15 +24,16 @@ import { BadgeTile } from './BadgeTile';
 import { PersonalRecords } from './PersonalRecords';
 import { RedeemCodeModal } from './RedeemCodeModal';
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+// Formatted with the APP's language (as the Profile page does), not the browser's.
+const formatDate = (iso: string, locale: string) =>
+  new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
 
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
 export function AllAchievementsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Only the id is held: the modal reads its row out of the live `achievements`
   // list below, so a signal that lands while the sheet is open (the follow count
   // behind "Crew Mate", a deposit, the streak) reaches it. Storing the row
@@ -106,7 +107,7 @@ export function AllAchievementsPage() {
   const selected = openId ? (achievements.find((b) => b.id === openId) ?? null) : null;
 
   const earned = achievements.filter((b) => b.unlocked && isClaimed(b.id)).length;
-  const today = useMemo(() => formatDate(new Date().toISOString()), []);
+  const today = useMemo(() => formatDate(new Date().toISOString(), i18n.language), [i18n.language]);
 
   return (
     <div className="h-full overflow-y-auto bg-background">

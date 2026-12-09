@@ -17,7 +17,8 @@ export function PushSubscriptionSync() {
   const { data } = useProfileData();
   const synced = useRef(false);
 
-  const pushPreferred = data?.notificationPreferences?.push !== false;
+  // Sólo la vista del dueño trae la preferencia real; la pública no la incluye.
+  const pushPreferred = !!data?.ownerView && data.notificationPreferences?.push !== false;
 
   useEffect(() => {
     if (synced.current) return;

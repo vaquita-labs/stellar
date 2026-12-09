@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiFileText, FiKey, FiMail, FiSmartphone } from 'react-icons/fi';
+import { useWalletRecoveryStore } from '../../../stores';
 import { AppModal, useModalPresence } from '../../molecules/AppModal';
 import { Notice } from '../../molecules/Notice';
 import { PressableButton } from '../../molecules/PressableButton';
@@ -166,6 +167,11 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
   const recovery = getClient().cosign.recovery;
   const locked = !!state && state.required && !state.configured;
   const enrolled = !!thisDeviceKey && !!devices?.devices.some((d) => d.publicKey.toLowerCase() === thisDeviceKey);
+  // Enrolled: the session login may ask for a signature again.
+  const markDeviceEnrolled = useWalletRecoveryStore((s) => s.markDeviceEnrolled);
+  useEffect(() => {
+    if (enrolled) markDeviceEnrolled();
+  }, [enrolled, markDeviceEnrolled]);
   const selfCustodyRisks = appConfig.application?.walletCustodyMode === 'SELF_CUSTODY' && devices?.custody === 'SELF_CUSTODY';
   const risksPending = locked && selfCustodyRisks && !risksAccepted;
   const lastMethod =

@@ -83,6 +83,47 @@ export const MIN_USDC_STR = '0.1';
 export const MIN_USDC = Number(MIN_USDC_STR);
 
 /**
+ * Tope por depósito bancario, en USDC. Pollar no expone un máximo antes de
+ * cotizar (sólo rechaza fuera de los límites de la ruta), así que el techo de
+ * sentido común vive acá y se aplica al equivalente en USDC de la cotización.
+ */
+export const MAX_ONRAMP_USDC = 100_000;
+
+/**
+ * Tope del teclado de monto en MONEDA LOCAL. No es un límite de negocio: es el
+ * techo a partir del cual un float deja de representar centavos con fidelidad
+ * (ver `floorAmount`), así que ni se intenta cotizar. El límite de verdad es
+ * `MAX_ONRAMP_USDC`, que se aplica con la tasa de la cotización.
+ */
+export const MAX_FIAT_INPUT = 1_000_000_000;
+
+/**
+ * Monto en moneda local tal cual lo tecleó el usuario: 2 decimales fijos, sin
+ * pasar por `floorAmount` (su epsilon corre cifras grandes: 999999999999 daba
+ * 999,999,999,999.05).
+ */
+export const formatFiatExact = (value: string | number) =>
+  Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export type OnrampLimit = { kind: 'min' | 'max'; usdc: number; fiat: number };
+
+/**
+ * Contrasta una cotización de depósito bancario con los límites en USDC
+ * (`MIN_USDC`, `MAX_ONRAMP_USDC`). Devuelve el límite que se rompe, con su
+ * equivalente en moneda local a la tasa cotizada (el mínimo se redondea hacia
+ * arriba y el máximo hacia abajo, para que el monto sugerido siempre pase), o
+ * `null` si el monto está dentro.
+ */
+export function onrampLimitHit(amountIn: number, amountOut: number): OnrampLimit | null {
+  if (!(amountIn > 0) || !(amountOut > 0)) return null;
+  const rate = amountIn / amountOut;
+  if (amountOut < MIN_USDC) return { kind: 'min', usdc: MIN_USDC, fiat: Math.ceil(MIN_USDC * rate * 100) / 100 };
+  if (amountOut > MAX_ONRAMP_USDC)
+    return { kind: 'max', usdc: MAX_ONRAMP_USDC, fiat: Math.floor(MAX_ONRAMP_USDC * rate * 100) / 100 };
+  return null;
+}
+
+/**
  * DUST floor for money that lands on its own: the balance from which we offer to
  * put it to work, and the one promised to whoever receives USDC at their address.
  *

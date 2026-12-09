@@ -10,17 +10,22 @@ import {
 import { usePollar } from '@pollar/react';
 import { Spinner, toast } from '@heroui/react';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IconType } from 'react-icons';
 import { FiCheckCircle, FiFileText, FiRepeat, FiSend, FiShield, FiSmartphone } from 'react-icons/fi';
-import { assetCode } from '../../../helpers/strings';
 import { useNowEverySecond } from '../../../hooks/useNowEverySecond';
-import { openWalletRecovery } from '../../../stores';
+import { openWalletRecovery, useCosignStore, useWalletRecoveryStore } from '../../../stores';
 import { AppModal, useModalPresence } from '../../molecules/AppModal';
 import { ModalMessage } from '../../molecules/ModalMessage';
 import { Notice } from '../../molecules/Notice';
 import { PressableButton } from '../../molecules/PressableButton';
+import {
+  approvalVerdict,
+  changeTrustAssetCode,
+  confirmEffect,
+  trustlineEstablished,
+} from './cosignApproval';
 
 const POLLAR_LANGUAGES: PollarLanguage[] = ['en', 'es', 'pt'];
 
@@ -30,8 +35,6 @@ function errorText(err: unknown, language: PollarLanguage): string {
     transactionErrorMessage(isPollarApiError(err) ? err.code : null, err instanceof Error ? err.message : null, language)
   );
 }
-
-const asString = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
 interface CosignSheetProps {
   open: boolean;
@@ -60,9 +63,24 @@ export function CosignSheet({ open, onClose }: CosignSheetProps) {
 function CosignScreen({ open, onClose }: CosignSheetProps) {
   const { t, i18n } = useTranslation();
   const language = POLLAR_LANGUAGES.find((l) => i18n.language.startsWith(l)) ?? 'en';
-  const { getClient, cosign, wallet } = usePollar();
+  const { getClient, cosign, wallet, setTrustline } = usePollar();
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Approved, but the effect (an asset enabled in the wallet) was not seen on
+  // the network. The request may already be gone from the pending list, so this
+  // is kept here and the sheet stays open on it, with a way to try again.
+  const [unconfirmed, setUnconfirmed] = useState<{ code: string } | null>(null);
+  const [checking, setChecking] = useState(false);
+  // Keeps the host from closing this sheet under the check or its result.
+  const setHolding = useCosignStore((s) => s.setHolding);
+  useEffect(() => {
+    setHolding(checking || unconfirmed !== null);
+    return () => setHolding(false);
+  }, [checking, unconfirmed, setHolding]);
+  // A dismissed warning must not greet the next request.
+  useEffect(() => {
+    if (!open) setUnconfirmed(null);
+  }, [open]);
 
   const pending = cosign.pending;
   const current = pending[0] ?? null;
@@ -80,6 +98,12 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
     retry: false,
   });
   const deviceNotLinked = quorum.data?.ok === false && quorum.data.code === 'DEVICE_NOT_ENROLLED';
+  const markDeviceNotEnrolled = useWalletRecoveryStore((s) => s.markDeviceNotEnrolled);
+  const markDeviceEnrolled = useWalletRecoveryStore((s) => s.markDeviceEnrolled);
+  useEffect(() => {
+    if (deviceNotLinked) markDeviceNotEnrolled();
+    else if (quorum.data?.ok === true) markDeviceEnrolled();
+  }, [deviceNotLinked, quorum.data, markDeviceNotEnrolled, markDeviceEnrolled]);
   const quorumFailure = quorum.data?.ok === false && !deviceNotLinked ? quorum.data.reason : null;
 
   // Verified per request, never reused for another one.
@@ -111,22 +135,83 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
     if (left && left.length === 0) onClose();
   };
 
+  /** Is the asset's trustline on the wallet now? Reads the wallet's assets again each time. */
+  const trustlineLanded = (code: string) => async () => {
+    const client = getClient();
+    await client.refreshAssets();
+    const state = client.getEnabledAssetsState();
+    if (state.step !== 'loaded') return false;
+    // Only an asset the list actually reports on can be called missing: for
+    // one it does not carry (or carries without the flag) there is nothing to
+    // read, and a warning on every such approval would be a false alarm.
+    const record = state.data.assets.find((a) => a.code.toUpperCase() === code.toUpperCase());
+    if (!record || record.trustlineEstablished === undefined) return true;
+    return trustlineEstablished(state.data.assets, code);
+  };
+
+  /** Close on a confirmed effect; otherwise stay open on the error with a retry. */
+  const verifyTrustline = async (code: string) => {
+    setChecking(true);
+    try {
+      if (await confirmEffect(trustlineLanded(code))) {
+        setUnconfirmed(null);
+        toast.success(t('cosign.approved', 'Approved'));
+        await closeIfDone();
+      } else {
+        setUnconfirmed({ code });
+      }
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const approve = async (request: CosignRequest) => {
+    setBusy('approve');
+    setError(null);
+    setUnconfirmed(null);
+    try {
+      const client = getClient();
+      const resolved = await client.cosign.settle(await client.cosign.approve(request));
+      const verdict = approvalVerdict(resolved);
+      if (verdict === 'failed')
+        setError(
+          t('cosign.failed', 'It could not be completed. {{reason}}', {
+            reason: resolved.failureReason ?? resolved.submit?.message ?? resolved.status.toLowerCase(),
+          }),
+        );
+      else if (verdict === 'verify-effect') await verifyTrustline(changeTrustAssetCode(request.details));
+      else {
+        if (verdict === 'confirmed') toast.success(t('cosign.approved', 'Approved'));
+        else toast.success(t('cosign.approvedPending', 'Approved. It finishes processing in a few seconds.'));
+        await closeIfDone();
+      }
+    } catch (err) {
+      setError(errorText(err, language));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /**
+   * Try again after an approval that did not show up on the network: look once
+   * more (it may only have been slow), and if the asset is still missing, ask
+   * the SDK to enable it again; it votes on its own request.
+   */
+  const retryEnable = async (code: string) => {
     setBusy('approve');
     setError(null);
     try {
       const client = getClient();
-      const resolved = await client.cosign.settle(await client.cosign.approve(request));
-      if (resolved.status === 'APPROVED') toast.success(t('cosign.approved', 'Approved'));
-      else if (resolved.status === 'PENDING')
-        toast.success(t('cosign.approvedPending', 'Approved. It finishes processing in a few seconds.'));
-      else
-        setError(
-          t('cosign.failed', 'It could not be completed. {{reason}}', {
-            reason: resolved.failureReason ?? resolved.status.toLowerCase(),
-          }),
-        );
-      await closeIfDone();
+      if (!(await trustlineLanded(code)().catch(() => false))) {
+        const state = client.getEnabledAssetsState();
+        const issuer =
+          state.step === 'loaded' ? state.data.assets.find((a) => a.code.toUpperCase() === code.toUpperCase())?.issuer : undefined;
+        if (issuer) {
+          const outcome = await setTrustline({ code, issuer });
+          if (outcome.status === 'error') throw new Error(outcome.details ?? 'trustline failed');
+        }
+      }
+      await verifyTrustline(code);
     } catch (err) {
       setError(errorText(err, language));
     } finally {
@@ -170,7 +255,7 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
     const flowKind = flow && typeof flow === 'object' && 'kind' in flow && typeof flow.kind === 'string' ? flow.kind : null;
     switch (request.operation) {
       case 'change_trust': {
-        const asset = assetCode(asString(details.assetCode) ?? asString(details.asset) ?? asString(details.symbol) ?? 'USDC');
+        const asset = changeTrustAssetCode(details);
         return {
           icon: FiCheckCircle,
           title: t('cosign.trust.title', 'Enable {{asset}} in your wallet', { asset }),
@@ -249,7 +334,16 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
   const described = current ? describe(current) : null;
   const canVote = current !== null && !expired && !deviceNotLinked && busy === null;
 
-  const footer =
+  const footer = unconfirmed ? (
+    <div className="flex w-full gap-2">
+      <PressableButton variant="white" size="md" fullWidth onClick={onClose} disabled={busy !== null}>
+        {t('common.close', 'Close')}
+      </PressableButton>
+      <PressableButton variant="primary" size="md" fullWidth onClick={() => void retryEnable(unconfirmed.code)} disabled={busy !== null}>
+        {busy === 'approve' ? <Spinner size="sm" color="current" /> : t('cosign.retry', 'Try again')}
+      </PressableButton>
+    </div>
+  ) : (
     current && described ? (
       deviceNotLinked ? (
         <PressableButton
@@ -287,7 +381,8 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
       <PressableButton variant="white" size="md" fullWidth onClick={onClose}>
         {t('common.close', 'Close')}
       </PressableButton>
-    );
+    )
+  );
 
   return (
     <AppModal
@@ -300,7 +395,23 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
       bodyClassName="flex flex-col gap-3"
       footer={footer}
     >
-      {current && described ? (
+      {unconfirmed ? (
+        <>
+          <Notice tone="warn">
+            {unconfirmed.code
+              ? t('cosign.notConfirmed', 'Approved, but {{asset}} is not enabled in your wallet yet. Nothing was lost. Try again.', {
+                  asset: unconfirmed.code,
+                })
+              : t('cosign.notConfirmedGeneric', 'Approved, but the network has not confirmed it. Nothing was lost. Try again.')}
+          </Notice>
+          {error && <p className="text-center text-xs font-medium text-red-600">{error}</p>}
+        </>
+      ) : checking ? (
+        <p className="flex items-center justify-center gap-1.5 py-6 text-sm text-gray-500">
+          <Spinner size="sm" color="current" />
+          {t('cosign.confirming', 'Checking that it reached the network…')}
+        </p>
+      ) : current && described ? (
         <>
           <ModalMessage icon={described.icon} title={described.title} body={described.body} className="py-3">
             {pending.length > 1 && (

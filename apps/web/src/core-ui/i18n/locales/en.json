@@ -150,6 +150,7 @@
     "login": {
       "logoAlt": "Vaquita Logo",
       "viewIntroAgain": "View intro again",
+      "signIn": "Sign in",
       "welcomeSubtitle": "Sign up to start saving securely",
       "welcomeTitle": "Welcome",
       "legalNotice": "By continuing you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>, and confirm you have read the <risk>Risk Disclosure</risk>."
@@ -2309,6 +2310,8 @@
         "doneTitle": "Deposit received",
         "amountHint": "How much do you want to deposit, in {{currency}}?",
         "amountInvalid": "Enter an amount greater than zero.",
+        "minAmount": "The minimum deposit is {{usdc}} USDC (about {{fiat}} {{currency}}).",
+        "maxAmount": "The maximum deposit is {{usdc}} USDC (about {{fiat}} {{currency}}).",
         "continue": "Continue",
         "confirm": "Confirm deposit",
         "changeAmount": "Change amount",
@@ -2400,6 +2403,7 @@
       "network": "Network",
       "receive": "Receive",
       "selfCustodyDescription": "Vaquita never holds your keys. On-chain transfers will be enabled in an upcoming release.",
+      "selfCustodyDescriptionSend": "Vaquita never holds your keys.",
       "selfCustodyTitle": "Self-custody wallet",
       "send": "Send",
       "title": "Wallet",
@@ -3117,6 +3121,10 @@
     "recovered": "This device is part of your wallet again."
   },
   "cosign": {
+    "confirming": "Checking that it reached the network…",
+    "notConfirmed": "Approved, but {{asset}} is not enabled in your wallet yet. Nothing was lost. Try again.",
+    "notConfirmedGeneric": "Approved, but the network has not confirmed it. Nothing was lost. Try again.",
+    "retry": "Try again",
     "title": "Confirm on this device",
     "oneOf": "{{index}} of {{count}}",
     "approve": "Approve",
@@ -3253,6 +3261,10 @@
     }
   },
   "confirmTx": {
+    "session": {
+      "title": "Sign in to Vaquita",
+      "body": "A signature that proves this wallet is yours. It moves no funds."
+    },
     "title": "Confirm",
     "confirm": "Confirm",
     "reject": "Not now",

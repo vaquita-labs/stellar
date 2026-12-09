@@ -2,7 +2,7 @@
 
 import { usePollar } from '@pollar/react';
 import { useEffect } from 'react';
-import { useWalletRecoveryStore } from '../../../stores';
+import { useDialogClaim, useWalletRecoveryStore } from '../../../stores';
 import { WalletRecoveryModal } from './WalletRecoveryModal';
 
 /**
@@ -17,6 +17,9 @@ export function WalletRecoveryHost() {
   const open = useWalletRecoveryStore((s) => s.open);
   const openWalletRecovery = useWalletRecoveryStore((s) => s.openWalletRecovery);
   const closeWalletRecovery = useWalletRecoveryStore((s) => s.closeWalletRecovery);
+  const markDeviceNotEnrolled = useWalletRecoveryStore((s) => s.markDeviceNotEnrolled);
+  // One dialog at a time: an approval waiting on this device goes first.
+  const mine = useDialogClaim('recovery', open);
 
   // Two SDK signals open the sheet. A device that is not one of the wallet's
   // credentials, and a signature the server refused because the wallet has no
@@ -25,13 +28,17 @@ export function WalletRecoveryHost() {
   // so without this the user would see a spinner and nothing else.
   useEffect(() => {
     const client = getClient();
-    const offEnrolled = client.onCosignDeviceNotEnrolled(openWalletRecovery);
+    const offEnrolled = client.onCosignDeviceNotEnrolled(() => {
+      // Until recovery enrolls it, signing again only gets refused again.
+      markDeviceNotEnrolled();
+      openWalletRecovery();
+    });
     const offRecovery = client.onWalletRecoveryRequired(openWalletRecovery);
     return () => {
       offEnrolled();
       offRecovery();
     };
-  }, [getClient, openWalletRecovery]);
+  }, [getClient, openWalletRecovery, markDeviceNotEnrolled]);
 
-  return <WalletRecoveryModal open={open} onClose={closeWalletRecovery} />;
+  return <WalletRecoveryModal open={open && mine} onClose={closeWalletRecovery} />;
 }

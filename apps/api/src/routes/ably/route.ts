@@ -10,10 +10,46 @@ const router = Router();
  * to the response. The browser consumes this via `authUrl`, which expects the
  * raw TokenRequest JSON (NOT the standard `{ success, data }` envelope).
  */
+/**
+ * How long one Ably client (and the clock offset it measured) is reused. Short
+ * enough that a host clock correction (an NTP step) is picked up within a
+ * minute, long enough that token requests do not each cost a round trip.
+ */
+const CLIENT_TTL_MS = 60_000;
+
+let timedClient: { rest: Ably.Rest; createdAt: number } | null = null;
+
+/**
+ * Ably client that stamps TokenRequests with Ably's own clock (`queryTime`)
+ * instead of this host's. Ably rejects a TokenRequest whose timestamp is off
+ * ("40104 Timestamp not current"), so a drifting host clock would otherwise
+ * break realtime for every visitor. The client caches the offset it measured,
+ * hence the periodic re-creation. Uses `performance.now()` for the TTL because
+ * the wall clock is exactly the thing that cannot be trusted here.
+ */
+function getTimedClient(): Ably.Rest {
+  const now = performance.now();
+  if (!timedClient || now - timedClient.createdAt > CLIENT_TTL_MS) {
+    timedClient = { rest: new Ably.Rest({ key: apiServicesEnv.ABLY_KEY, queryTime: true }), createdAt: now };
+  }
+  return timedClient.rest;
+}
+
+async function createTokenRequest(req: Request, params: Ably.TokenParams): Promise<Ably.TokenRequest> {
+  try {
+    return await getTimedClient().auth.createTokenRequest(params);
+  } catch (err) {
+    // Ably's time endpoint unreachable: the local clock is still the better bet
+    // than refusing the token outright.
+    timedClient = null;
+    req.log.warn({ err }, 'Ably time query failed, signing token request with the local clock');
+    return new Ably.Rest({ key: apiServicesEnv.ABLY_KEY }).auth.createTokenRequest(params);
+  }
+}
+
 async function issueTokenRequest(req: Request, res: Response, capability: NonNullable<Ably.TokenParams['capability']>) {
   try {
-    const rest = new Ably.Rest({ key: apiServicesEnv.ABLY_KEY });
-    const tokenRequest = await rest.auth.createTokenRequest({ capability });
+    const tokenRequest = await createTokenRequest(req, { capability });
     return res.status(200).json(tokenRequest);
   } catch (err: any) {
     req.log.error({ err }, 'Failed to create Ably token request');

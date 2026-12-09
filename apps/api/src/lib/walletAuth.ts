@@ -319,6 +319,15 @@ export const requireSessionWallet: RequestHandler = (req, res, next) => {
   return next();
 };
 
+/**
+ * The wallet the request's session token authenticates, or null. Never rejects:
+ * for read endpoints that answer everyone but give the owner more.
+ */
+export function getOptionalSessionWallet(req: { headers: { authorization?: string | undefined } }): string | null {
+  const header = req.headers.authorization ?? '';
+  return verifySessionToken(header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null);
+}
+
 /** Reads the wallet `requireSessionWallet` authenticated for this request. */
 export const getSessionWallet = (res: { locals: Record<string, unknown> }): string =>
   String(res.locals.sessionWallet ?? '');

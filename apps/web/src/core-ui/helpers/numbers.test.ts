@@ -9,6 +9,9 @@ import {
   formatUsdPrecise,
   MIN_USDC,
   MIN_USDC_STR,
+  MAX_ONRAMP_USDC,
+  formatFiatExact,
+  onrampLimitHit,
   truncatedAmountString,
 } from './numbers';
 
@@ -111,5 +114,40 @@ describe('formatTokenCompact', () => {
     expect(formatTokenCompact(1_250_000)).toBe('1.25M');
     expect(formatTokenCompact(1_999_999)).toBe('1.99M');
     expect(formatTokenCompact(3_400_000_000)).toBe('3.4B');
+  });
+});
+
+describe('formatFiatExact', () => {
+  // BUG-009: floorAmount sumaba su epsilon a cifras enormes y la confirmación
+  // mostraba 999,999,999,999.05 para lo que el usuario tecleó como 999999999999.
+  it('muestra exactamente lo tecleado', () => {
+    expect(formatFiatExact('999999999999')).toBe((999999999999).toLocaleString(undefined, { minimumFractionDigits: 2 }));
+    expect(formatFiatExact('100')).toBe((100).toLocaleString(undefined, { minimumFractionDigits: 2 }));
+    expect(formatFiatExact('0.01')).toBe((0.01).toLocaleString(undefined, { minimumFractionDigits: 2 }));
+  });
+});
+
+describe('onrampLimitHit', () => {
+  // 12.05 BOB por USDC.
+  it('rechaza por debajo del mínimo y sugiere el monto local que sí pasa', () => {
+    const hit = onrampLimitHit(0.01, 0.01 / 12.05);
+    expect(hit?.kind).toBe('min');
+    expect(hit?.usdc).toBe(MIN_USDC);
+    expect(hit?.fiat).toBeCloseTo(1.21, 2);
+  });
+
+  it('rechaza por encima del máximo', () => {
+    const hit = onrampLimitHit(50_000_000_000, 50_000_000_000 / 12.05);
+    expect(hit?.kind).toBe('max');
+    expect(hit?.usdc).toBe(MAX_ONRAMP_USDC);
+  });
+
+  it('deja pasar un monto normal y el borde del mínimo', () => {
+    expect(onrampLimitHit(100, 100 / 12.05)).toBeNull();
+    expect(onrampLimitHit(1.205, MIN_USDC)).toBeNull();
+  });
+
+  it('no opina de cotizaciones sin cifras', () => {
+    expect(onrampLimitHit(0, 0)).toBeNull();
   });
 });

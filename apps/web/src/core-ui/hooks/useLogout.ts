@@ -1,6 +1,8 @@
 'use client';
 
+import { clearLocalSession } from '@/components/providers/queryCachePersistence';
 import { usePollar } from '@pollar/react';
+import { useQueryClient } from '@tanstack/react-query';
 import { setActiveAdapter } from '@/networks/stellar/wallet/registry';
 import { useConfigStore } from '../stores';
 
@@ -13,15 +15,24 @@ import { useConfigStore } from '../stores';
  * immediately — `PollarBridge` also clears these when Pollar's `isAuthenticated`
  * flips, but doing it here avoids waiting a render for that to propagate.
  *
+ * The API session token and the query cache (which holds the profile, email
+ * included) are dropped too: they live in localStorage and would otherwise stay
+ * for the next person on this browser.
+ *
  * Must be called from within the `PollarProvider` tree.
  */
 export const useLogout = () => {
   const { logout } = usePollar();
+  const queryClient = useQueryClient();
   const setWalletAddress = useConfigStore((s) => s.setWalletAddress);
 
   return async () => {
-    await logout();
-    setActiveAdapter(null);
-    setWalletAddress('');
+    try {
+      await logout();
+    } finally {
+      setActiveAdapter(null);
+      setWalletAddress('');
+      clearLocalSession(queryClient);
+    }
   };
 };

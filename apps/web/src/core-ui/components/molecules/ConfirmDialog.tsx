@@ -2,6 +2,7 @@
 
 import { AlertDialog, Spinner } from '@heroui/react';
 import React, { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type ConfirmDialogStatus = 'default' | 'accent' | 'success' | 'warning' | 'danger';
 
@@ -34,12 +35,13 @@ export function ConfirmDialog({
   description,
   icon,
   status = 'danger',
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   onConfirm,
   isConfirming = false,
   confirmDisabled = false,
 }: ConfirmDialogProps) {
+  const { t } = useTranslation();
   const confirmClasses = CONFIRM_BUTTON_BY_STATUS[status];
 
   return (
@@ -65,7 +67,7 @@ export function ConfirmDialog({
               disabled={isConfirming}
               className="h-10 rounded-md bg-white hover:bg-white/80 text-black border border-black border-b-3 text-sm font-semibold transition shadow-sm hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center whitespace-nowrap"
             >
-              {cancelLabel}
+              {cancelLabel ?? t('common.cancel', 'Cancel')}
             </button>
             <button
               type="button"
@@ -73,7 +75,7 @@ export function ConfirmDialog({
               disabled={isConfirming || confirmDisabled}
               className={`h-10 rounded-md border border-black border-b-3 text-sm font-semibold transition shadow-sm hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center whitespace-nowrap ${confirmClasses}`}
             >
-              {isConfirming ? <Spinner size="sm" color="current" /> : confirmLabel}
+              {isConfirming ? <Spinner size="sm" color="current" /> : (confirmLabel ?? t('common.confirm', 'Confirm'))}
             </button>
           </AlertDialog.Footer>
         </AlertDialog.Dialog>
