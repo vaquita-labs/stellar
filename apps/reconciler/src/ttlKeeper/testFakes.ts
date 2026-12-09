@@ -120,6 +120,10 @@ export class FakeChain implements ChainClient {
     return { hash: `hash${this.submitted.length}`, ok: true };
   }
 
+  keeperAddress() {
+    return OWNER;
+  }
+
   async keeperBalance() {
     return this.balance;
   }

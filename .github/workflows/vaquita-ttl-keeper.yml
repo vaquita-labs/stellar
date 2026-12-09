@@ -130,6 +130,7 @@ jobs:
               if (a.lowestRemainingDays) console.log(`- Lowest days left: A ${a.lowestRemainingDays.A ?? "-"}, B ${a.lowestRemainingDays.B ?? "-"}, C ${a.lowestRemainingDays.C ?? "-"}`);
               if (a.planned) console.log(`- Restore: ${list(a.planned.restore)}\n- Extend: ${list(a.planned.extend)}\n- Stale positions: ${a.planned.stale.length}`);
               if (a.estimatedFeeXlm !== undefined) console.log(`- Fee: ${a.estimatedFeeXlm} XLM`);
+              if (a.keeperAddress) console.log(`- Keeper address: ${a.keeperAddress}`);
               if (a.keeperBalanceXlm !== undefined && a.keeperBalanceXlm !== null) console.log(`- Keeper balance: ${a.keeperBalanceXlm} XLM`);
               for (const t of a.transactions ?? []) if (t.hash) console.log(`- ${t.action} ${t.ok ? "ok" : "FAILED"}: ${t.hash}`);
               for (const w of a.warnings ?? []) console.log(`- Warning: ${w}`);
