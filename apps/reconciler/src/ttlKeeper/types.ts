@@ -104,6 +104,8 @@ export interface ChainClient {
   submit(tx: PreparedTx): Promise<SubmitResult>;
   /** Native balance of the keeper account, in stroops. */
   keeperBalance(): Promise<bigint>;
+  /** Public address (`G…`) of the keeper account that pays for the run. */
+  keeperAddress(): string;
 }
 
 export interface PositionSource {

@@ -37,6 +37,7 @@ describe('runKeeper', () => {
     const chain = new FakeChain();
     const report = await run(chain);
     expect(report.contracts).toEqual({ pool: POOL, vault: VAULT, strategies: [STRATEGY] });
+    expect(report.keeperAddress).toBe(OWNER);
     const groupA = report.statuses.filter((s) => s.group === 'A').map((s) => s.label);
     expect(groupA).toHaveLength(6);
     expect(groupA.filter((l) => l.includes('wasm'))).toHaveLength(3);
@@ -178,7 +179,7 @@ describe('runKeeper', () => {
     const poor = new FakeChain();
     poor.balance = 50_000_000n; // 5 XLM
     const report = await run(poor);
-    expect(report.failures).toContain('keeper balance 5 XLM is below KEEPER_MIN_BALANCE_XLM 10');
+    expect(report.failures).toContain(`keeper ${OWNER} balance 5 XLM is below KEEPER_MIN_BALANCE_XLM 10`);
   });
 
   it('never puts the secret in the logs or the report', async () => {

@@ -35,6 +35,8 @@ export type KeeperReport = {
   planned: { restore: string[]; extend: string[]; stale: string[] };
   transactions: Array<{ action: string; labels: string[]; feeXlm: number; hash?: string; ok?: boolean; error?: string }>;
   estimatedFeeXlm: number;
+  /** The account that pays: fund this address. */
+  keeperAddress: string;
   keeperBalanceXlm: number | null;
   statuses: TargetStatus[];
   warnings: string[];
@@ -91,6 +93,7 @@ export const runKeeper = async (config: KeeperConfig, deps: KeeperDeps): Promise
     planned: { restore: [], extend: [], stale: [] },
     transactions: [],
     estimatedFeeXlm: 0,
+    keeperAddress: chain.keeperAddress(),
     keeperBalanceXlm: null,
     statuses: [],
     warnings: [],
@@ -294,7 +297,7 @@ export const runKeeper = async (config: KeeperConfig, deps: KeeperDeps): Promise
   const balance = await chain.keeperBalance();
   report.keeperBalanceXlm = stroopsToXlm(balance);
   if (balance < xlmToStroops(config.minBalanceXlm)) {
-    const msg = `keeper balance ${report.keeperBalanceXlm} XLM is below KEEPER_MIN_BALANCE_XLM ${config.minBalanceXlm}`;
+    const msg = `keeper ${report.keeperAddress} balance ${report.keeperBalanceXlm} XLM is below KEEPER_MIN_BALANCE_XLM ${config.minBalanceXlm}`;
     if (config.dryRun) report.warnings.push(msg);
     else report.failures.push(msg);
   }

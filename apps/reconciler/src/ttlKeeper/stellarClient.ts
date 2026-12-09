@@ -199,6 +199,10 @@ export const createStellarClient = (options: Options): ChainClient => {
       }
     },
 
+    keeperAddress() {
+      return options.sourcePublicKey;
+    },
+
     async keeperBalance() {
       const key = xdr.LedgerKey.account(
         new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(options.sourcePublicKey).xdrAccountId() }),
