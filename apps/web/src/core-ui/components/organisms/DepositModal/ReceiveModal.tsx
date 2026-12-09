@@ -8,9 +8,12 @@ import { FiAlertCircle, FiCheck, FiCopy, FiExternalLink } from 'react-icons/fi';
 import QRCode from 'react-qr-code';
 import { useCloseDepositIntent, useOpenDepositIntentMutation } from '../../../hooks/useDepositIntents';
 import { useWalletUsdc } from '../../../hooks/useWalletUsdc';
+import { useConfigStore } from '../../../stores';
 import type { DepositPlatformDTO } from '../../../types';
+import { blendConfigForToken } from '@/networks/stellar/blendDirect';
 import { AppModal } from '../../molecules/AppModal';
 import { PressableButton } from '../../molecules/PressableButton';
+import { UsdcTrustlineGate } from '../../molecules/UsdcTrustlineGate';
 
 /**
  * How much the balance has to rise to count as an arrival rather than the noise
@@ -46,6 +49,10 @@ interface ReceiveModalProps {
 export function ReceiveModal({ open, onOpenChange, address, platform, onBack }: ReceiveModalProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+  // A wallet with no USDC trustline bounces the payment (`op_no_trust`), so the
+  // address is not safe to share until it is enabled; the gate says so and fixes it.
+  const { token } = useConfigStore();
+  const usdcIssuer = blendConfigForToken(token)?.usdcIssuer;
 
   // While this sheet is open `useIdleFunds` re-reads the balance every 12s —
   // that is what `awaitingFunds` turns on. Nothing is fetched here: an arrival
@@ -170,6 +177,8 @@ export function ReceiveModal({ open, onOpenChange, address, platform, onBack }: 
               'Send USDC on Stellar to this address. It will show up in your balance, ready to invest.',
             )}
           </p>
+
+          <UsdcTrustlineGate address={address || null} issuer={usdcIssuer} />
 
           {/* Minimum disclaimer. The floor is `MIN_IDLE_USDC` — what lands here is
           received, not typed, and from that balance up the app can already put

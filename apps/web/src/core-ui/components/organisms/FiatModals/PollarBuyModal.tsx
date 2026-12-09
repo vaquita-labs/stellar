@@ -27,7 +27,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IconType } from 'react-icons';
 import { FiCheckCircle, FiClock, FiFileText, FiKey, FiShield, FiSmartphone, FiUser } from 'react-icons/fi';
-import { FIAT_DECIMALS, formatTokenFine, formatTokenPrecise, MONEY_INPUT_DECIMALS } from '../../../helpers/numbers';
+import {
+  FIAT_DECIMALS,
+  formatFiatExact,
+  formatTokenFine,
+  formatTokenPrecise,
+  MAX_FIAT_INPUT,
+  MONEY_INPUT_DECIMALS,
+  onrampLimitHit,
+} from '../../../helpers/numbers';
 import { useAnalytics } from '../../../hooks';
 import { useNowEverySecond } from '../../../hooks/useNowEverySecond';
 import {
@@ -84,7 +92,7 @@ const SETTLED_STATES = ['completed', 'failed', 'refunded'];
 /** A fee at or above this share of the amount is called out in amber. */
 const FEE_HEAVY_SHARE = 0.15;
 
-const money = (value: string | number) => formatTokenPrecise(Number(value), 2);
+const money = (value: string | number) => formatFiatExact(value);
 const etaText = (seconds: number | null): string | null => {
   if (seconds === null) return null;
   if (seconds < 90) return `~1 min`;
@@ -334,6 +342,30 @@ export function PollarBuyModal({ open, country, onOpenChange, onBack }: PollarBu
       if (result.quotes.length === 0 && result.rejected.every((r) => r.failure.resolutionAction === 'change_amount')) {
         // Out of the route's limits: back to the keypad with the limit as the hint.
         setAmountError(rampNoRouteText(result.rejected, language));
+        setPhase('amount');
+        shake();
+        return [];
+      }
+      // Our own floor and ceiling, in USDC, at the rate just quoted: the provider
+      // quotes 0.01 BOB and 50 billion BOB without objecting. Same shake + red as
+      // the withdraw amount; the keypad clears it on the next key.
+      const top = result.quotes[0];
+      const hit = top ? onrampLimitHit(Number(top.amountIn), Number(top.amountOut)) : null;
+      if (hit) {
+        setQuotes([]);
+        setAmountError(
+          hit.kind === 'min'
+            ? t('wallet.fiat.pollarBuy.minAmount', 'The minimum deposit is {{usdc}} USDC (about {{fiat}} {{currency}}).', {
+                usdc: formatTokenPrecise(hit.usdc, 2),
+                fiat: formatFiatExact(hit.fiat),
+                currency,
+              })
+            : t('wallet.fiat.pollarBuy.maxAmount', 'The maximum deposit is {{usdc}} USDC (about {{fiat}} {{currency}}).', {
+                usdc: formatTokenPrecise(hit.usdc, 0),
+                fiat: formatFiatExact(hit.fiat),
+                currency,
+              }),
+        );
         setPhase('amount');
         shake();
         return [];
@@ -1024,6 +1056,7 @@ export function PollarBuyModal({ open, country, onOpenChange, onBack }: PollarBu
           decimals={MONEY_INPUT_DECIMALS}
           symbol={currency}
           symbolPosition="suffix"
+          max={MAX_FIAT_INPUT}
           error={amountError ?? error}
           onErrorClear={() => {
             setAmountError(null);
@@ -1036,7 +1069,7 @@ export function PollarBuyModal({ open, country, onOpenChange, onBack }: PollarBu
     footer = step ? (
       stepFooter
     ) : route ? (
-      <PressableButton variant="success" size="md" fullWidth onClick={() => void quote()} disabled={!amount || busy !== null}>
+      <PressableButton variant="success" size="md" fullWidth onClick={() => void quote()} disabled={!amount || busy !== null || !!amountError}>
         {t('wallet.fiat.pollarBuy.continue', 'Continue')}
       </PressableButton>
     ) : null;

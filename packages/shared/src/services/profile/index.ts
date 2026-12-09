@@ -663,6 +663,56 @@ export const toProfileResponseDTO = (
 };
 
 /**
+ * What anyone may read about a profile without a session: who it is and what
+ * they look like. No email, full name, language/currency or notification
+ * preferences. The onboarding/legal fields stay because the boot gates read
+ * them BEFORE the wallet-session token exists (it is minted lazily on the
+ * first mutation); they are booleans and a policy version, not personal data.
+ */
+export type PublicProfileResponseDTO = Pick<
+  ProfileResponseDTO,
+  | 'networkName'
+  | 'walletAddress'
+  | 'nickname'
+  | 'avatarConfig'
+  | 'onboardingCompleted'
+  | 'tutorialCompleted'
+  | 'homeTourCompleted'
+  | 'cryptoSavvy'
+  | 'legalAcceptedVersion'
+  | 'createdAt'
+>;
+
+export const toPublicProfileResponseDTO = (
+  networkName: string,
+  profile: Profile,
+  legalAcceptedVersion = '',
+): PublicProfileResponseDTO => {
+  const {
+    walletAddress,
+    nickname,
+    avatarConfig,
+    onboardingCompleted,
+    tutorialCompleted,
+    homeTourCompleted,
+    cryptoSavvy,
+    createdAt,
+  } = toProfileResponseDTO(networkName, profile, legalAcceptedVersion);
+  return {
+    networkName,
+    walletAddress,
+    nickname,
+    avatarConfig,
+    onboardingCompleted,
+    tutorialCompleted,
+    homeTourCompleted,
+    cryptoSavvy,
+    legalAcceptedVersion,
+    createdAt,
+  };
+};
+
+/**
  * Sum of experience persisted to `profiles_rewards` for this profile — the XP
  * earned from daily check-ins (the `experience` reward, type 'earned'). Lives
  * alongside the deposit-derived XP in {@link toProfileExperienceResponseDTO}.

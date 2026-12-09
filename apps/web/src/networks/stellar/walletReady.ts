@@ -51,6 +51,28 @@ export function isWalletRecoveryRequired(error: unknown): boolean {
   return false;
 }
 
+/** Same signature, refused because this device is not one of the wallet's credentials. */
+export function isDeviceNotEnrolled(error: unknown): boolean {
+  const has = (value: unknown) => typeof value === 'string' && value.includes('SDK_COSIGN_DEVICE_NOT_ENROLLED');
+  if (has(error)) return true;
+  if (error instanceof Error) return has(error.message);
+  if (error && typeof error === 'object') {
+    const record = error as { code?: unknown; details?: unknown; message?: unknown };
+    return [record.code, record.details, record.message].some(has);
+  }
+  return false;
+}
+
+/**
+ * Should the session login hold off asking the wallet to sign? While the
+ * recovery sheet is open, or while this device is known not to be enrolled,
+ * every signature is refused and a new challenge only stacks another
+ * "Confirm this operation" over the recovery screen.
+ */
+export function sessionSigningBlocked(state: { recoveryOpen: boolean; deviceNotEnrolled: boolean }): boolean {
+  return state.recoveryOpen || state.deviceNotEnrolled;
+}
+
 export class WalletCreateFailedError extends Error {
   constructor(message = 'The wallet could not be created. Sign in again.') {
     super(message);

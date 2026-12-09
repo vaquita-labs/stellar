@@ -150,6 +150,7 @@
     "login": {
       "logoAlt": "Logo de Vaquita",
       "viewIntroAgain": "Ver la intro de nuevo",
+      "signIn": "Iniciar sesión",
       "welcomeSubtitle": "Regístrate para empezar a ahorrar de forma segura",
       "welcomeTitle": "Bienvenido",
       "legalNotice": "Al continuar aceptas nuestros <terms>Términos del Servicio</terms> y nuestra <privacy>Política de Privacidad</privacy>, y confirmas que leíste la <risk>Declaración de Riesgos</risk>."
@@ -2309,6 +2310,8 @@
         "doneTitle": "Depósito recibido",
         "amountHint": "¿Cuánto quieres depositar, en {{currency}}?",
         "amountInvalid": "Ingresa un monto mayor a cero.",
+        "minAmount": "El depósito mínimo es {{usdc}} USDC (unos {{fiat}} {{currency}}).",
+        "maxAmount": "El depósito máximo es {{usdc}} USDC (unos {{fiat}} {{currency}}).",
         "continue": "Continuar",
         "confirm": "Confirmar depósito",
         "changeAmount": "Cambiar monto",
@@ -2400,6 +2403,7 @@
       "network": "Red",
       "receive": "Recibir",
       "selfCustodyDescription": "Vaquita nunca guarda tus llaves. Las transferencias on-chain estarán disponibles muy pronto.",
+      "selfCustodyDescriptionSend": "Vaquita nunca guarda tus llaves.",
       "selfCustodyTitle": "Wallet de autocustodia",
       "send": "Enviar",
       "title": "Billetera",
@@ -3117,6 +3121,10 @@
     "recovered": "Este dispositivo vuelve a formar parte de tu billetera."
   },
   "cosign": {
+    "confirming": "Verificando que llegó a la red…",
+    "notConfirmed": "Se aprobó, pero {{asset}} todavía no está habilitado en tu billetera. No se perdió nada. Intenta de nuevo.",
+    "notConfirmedGeneric": "Se aprobó, pero la red aún no lo confirmó. No se perdió nada. Intenta de nuevo.",
+    "retry": "Intentar de nuevo",
     "title": "Confirma en este dispositivo",
     "oneOf": "{{index}} de {{count}}",
     "approve": "Aprobar",
@@ -3253,6 +3261,10 @@
     }
   },
   "confirmTx": {
+    "session": {
+      "title": "Inicia sesión en Vaquita",
+      "body": "Una firma que prueba que esta billetera es tuya. No mueve fondos."
+    },
     "title": "Confirmar",
     "confirm": "Confirmar",
     "reject": "Ahora no",

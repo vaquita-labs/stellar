@@ -19,3 +19,5 @@ export * from './vault-prompt';
 export * from './wallet-recovery';
 export * from './cosign';
 export * from './transaction-filters';
+export * from './dialog-arbiter';
+export * from './signing-intent';

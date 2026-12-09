@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  isDeviceNotEnrolled,
   isWalletRecoveryRequired,
+  sessionSigningBlocked,
   WalletCreateFailedError,
   WalletNotReadyError,
   WalletRecoveryRequiredError,
@@ -89,5 +91,29 @@ describe('waitForWalletReady', () => {
     await vi.advanceTimersByTimeAsync(90);
     await assertion;
     vi.useRealTimers();
+  });
+});
+
+describe('isDeviceNotEnrolled', () => {
+  it('reconoce el código en un Error, un string y un objeto', () => {
+    expect(isDeviceNotEnrolled(new Error('SDK_COSIGN_DEVICE_NOT_ENROLLED'))).toBe(true);
+    expect(isDeviceNotEnrolled('SDK_COSIGN_DEVICE_NOT_ENROLLED')).toBe(true);
+    expect(isDeviceNotEnrolled({ status: 'error', details: 'SDK_COSIGN_DEVICE_NOT_ENROLLED' })).toBe(true);
+  });
+
+  it('no confunde otros errores', () => {
+    expect(isDeviceNotEnrolled(new Error('The wallet did not respond to the signature request'))).toBe(false);
+    expect(isDeviceNotEnrolled(null)).toBe(false);
+  });
+});
+
+describe('sessionSigningBlocked', () => {
+  it('no pide firma con la recuperación abierta ni con el dispositivo sin inscribir', () => {
+    expect(sessionSigningBlocked({ recoveryOpen: true, deviceNotEnrolled: false })).toBe(true);
+    expect(sessionSigningBlocked({ recoveryOpen: false, deviceNotEnrolled: true })).toBe(true);
+  });
+
+  it('pide firma cuando no hay nada que lo impida', () => {
+    expect(sessionSigningBlocked({ recoveryOpen: false, deviceNotEnrolled: false })).toBe(false);
   });
 });

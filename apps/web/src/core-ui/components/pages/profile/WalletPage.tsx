@@ -171,7 +171,8 @@ export function WalletPage({ onBack }: { onBack?: () => void } = {}) {
           <div className="text-sm">
             <p className="font-semibold text-black">{t('wallet.page.selfCustodyTitle')}</p>
             <p className="text-gray-600 mt-0.5">
-              {t('wallet.page.selfCustodyDescription')}
+              {/* With crypto mode on, Send is available: the "on-chain transfers soon" sentence is stale there. */}
+              {cryptoMode ? t('wallet.page.selfCustodyDescriptionSend') : t('wallet.page.selfCustodyDescription')}
             </p>
           </div>
         </section>

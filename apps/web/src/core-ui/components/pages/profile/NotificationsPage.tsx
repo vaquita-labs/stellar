@@ -70,7 +70,7 @@ function Toggle({
 export function NotificationsPage({ onBack }: { onBack?: () => void } = {}) {
   const { t } = useTranslation();
   const { walletAddress } = useConfigStore();
-  const { data, isLoading, refetch } = useProfileData();
+  const { data, isLoading, refetch } = useProfileData(undefined, { ensureSession: true });
   const { saveNotificationPreferences } = useRestProfile();
 
   const [values, setValues] = useState(DEFAULT_NOTIFICATION_PREFERENCES);

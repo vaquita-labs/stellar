@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useAckReleaseNote, useIsAuthenticated, useReleaseNote } from '../../../hooks';
-import { useAutoModalSlot } from '../../../stores';
+import { useAutoModalSlot, useDialogClaim } from '../../../stores';
 import { ReleaseNotesModal } from './ReleaseNotesModal';
 
 /**
@@ -44,7 +44,10 @@ export function ReleaseNotesGate() {
   // antes de que existiera el campo), se muestra esa sola.
   const notes = data?.notes?.length ? data.notes : note ? [note] : [];
 
-  if (!note || done || !queueClear) return null;
+  // Never over an approval, the recovery screen or a confirmation.
+  const mine = useDialogClaim('release-notes', !!note && !done && queueClear);
+
+  if (!note || done || !queueClear || !mine) return null;
 
   const close = () => {
     setDone(true);

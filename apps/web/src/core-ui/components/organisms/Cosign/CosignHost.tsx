@@ -2,7 +2,7 @@
 
 import { usePollar } from '@pollar/react';
 import { useEffect, useRef } from 'react';
-import { useCosignStore } from '../../../stores';
+import { useCosignStore, useDialogClaim } from '../../../stores';
 import { CosignSheet } from './CosignSheet';
 
 /**
@@ -39,7 +39,7 @@ export function CosignHost() {
   useEffect(() => {
     const action = cosignSheetAction(previous.current, count);
     if (action === 'open') openCosign();
-    else if (action === 'close') closeCosign();
+    else if (action === 'close' && !useCosignStore.getState().holding) closeCosign();
     previous.current = count;
   }, [count, openCosign, closeCosign]);
 
@@ -59,5 +59,9 @@ export function CosignHost() {
     };
   }, [creating, getClient]);
 
-  return <CosignSheet open={open} onClose={closeCosign} />;
+  // One dialog at a time: this sheet outranks the session confirmation, the
+  // recovery prompt and the release notes, so they wait until it is closed.
+  const mine = useDialogClaim('cosign', open);
+
+  return <CosignSheet open={open && mine} onClose={closeCosign} />;
 }

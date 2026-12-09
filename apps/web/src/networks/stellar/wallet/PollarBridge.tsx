@@ -2,7 +2,10 @@
 
 import { useConfigStore } from '@/core-ui/stores';
 import { usePollar } from '@pollar/react';
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { clearLocalSession, resumeQueryCachePersistence } from '@/components/providers/queryCachePersistence';
+import { WALLET_SESSION_STARTED_EVENT } from '@/networks/stellar/walletSession';
 import { ensureWalletAddress } from '@/networks/stellar/walletReady';
 import { pollarAdapter, setPollarBinding } from './adapters/pollar-adapter';
 import { usePollarReadyStore } from './pollarReady';
@@ -58,6 +61,42 @@ export function PollarBridge() {
       cancelled = true;
     };
   }, [restored, isAuthenticated, walletAddress, getClient, setPollarReady]);
+
+  // Any sign-out that did not go through `useLogout` (Pollar session expired or
+  // ended elsewhere, wallet switched) must leave nothing of the previous user
+  // behind either: API token and query cache. Also runs once after the first
+  // settled load when nobody is signed in, to sweep leftovers of an earlier
+  // session. Reads the store's address, not Pollar's: that is what the auth gate
+  // calls "signed in", and it also covers a wallet that is not Pollar's. Waits
+  // for `pollarReady`, which only flips after the restored address has been
+  // mirrored into the store, so a reload of a signed-in user is never a sign-out.
+  const queryClient = useQueryClient();
+  const pollarReady = usePollarReadyStore((s) => s.ready);
+  const storeWallet = useConfigStore((s) => s.walletAddress);
+  const lastWallet = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!pollarReady) return;
+    const current = storeWallet || null;
+    const previous = lastWallet.current;
+    lastWallet.current = current;
+    if (current) {
+      // The wallet changed under a live session: the old user's data goes.
+      if (previous && previous !== current) clearLocalSession(queryClient);
+      resumeQueryCachePersistence();
+      return;
+    }
+    // `current` is null: only a transition to signed-out, or the first read.
+    if (previous === undefined || previous) clearLocalSession(queryClient);
+  }, [pollarReady, storeWallet, queryClient]);
+
+  // A login minted the API token after the profile was read without it (that
+  // read only carries the public subset): read it again for the private fields.
+  useEffect(() => {
+    const refetchProfile = () =>
+      void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'profile' && q.queryKey[3] === 'profile-data' });
+    window.addEventListener(WALLET_SESSION_STARTED_EVENT, refetchProfile);
+    return () => window.removeEventListener(WALLET_SESSION_STARTED_EVENT, refetchProfile);
+  }, [queryClient]);
 
   useEffect(() => {
     if (isAuthenticated && walletAddress) {

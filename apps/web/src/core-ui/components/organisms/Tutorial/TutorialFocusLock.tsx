@@ -133,8 +133,13 @@ export function TutorialFocusLock({
   const cardLeft = Math.min(Math.max(centerX, 12 + cardW / 2), vw - 12 - cardW / 2);
   const fitsAbove = top - CARD_GAP - cardH >= CARD_TOP_OFFSET;
   const fitsBelow = bottom + CARD_GAP + cardH <= vh - CARD_TOP_OFFSET;
-  const placeAbove = !pinTop && (fitsAbove || (!fitsBelow && top > vh - bottom));
-  const wantedTop = pinTop ? CARD_TOP_OFFSET : placeAbove ? top - CARD_GAP - cardH : bottom + CARD_GAP;
+  // pinTop only holds while the card clears the cutout. On a desktop the action
+  // row sits near the top (not pinned to the bottom as on a phone), and a card
+  // pinned there would sit on the very buttons it explains: it then falls back
+  // to the normal placement (below the element when it fits).
+  const pinned = !!pinTop && CARD_TOP_OFFSET + cardH + CARD_GAP <= top;
+  const placeAbove = !pinned && (fitsAbove || (!fitsBelow && top > vh - bottom));
+  const wantedTop = pinned ? CARD_TOP_OFFSET : placeAbove ? top - CARD_GAP - cardH : bottom + CARD_GAP;
   const maxTop = Math.max(CARD_TOP_OFFSET, vh - CARD_TOP_OFFSET - cardH);
   const cardStyle = { left: cardLeft, top: Math.min(Math.max(wantedTop, CARD_TOP_OFFSET), maxTop), width: cardW };
 

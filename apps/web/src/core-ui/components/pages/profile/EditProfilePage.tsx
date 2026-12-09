@@ -24,7 +24,7 @@ export function EditProfilePage({ onBack }: { onBack?: () => void } = {}) {
   // Como panel cierra el apilado; como ruta suelta vuelve a Ajustes.
   const goBack = onBack ?? (() => router.push('/profile/settings'));
   const { walletAddress, network } = useConfigStore();
-  const { data, isLoading, refetch } = useProfileData();
+  const { data, isLoading, refetch } = useProfileData(undefined, { ensureSession: true });
   const { saveProfile, saveProfileFlags } = useRestProfile();
 
   const initialNickname = (data?.nickname ?? '').trim();

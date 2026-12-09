@@ -124,15 +124,16 @@ router.post('/', requireSessionWallet, async (req, res) => {
   try {
     // A profile is expected but not required: the report is keyed by wallet and
     // has to land even if the profile row is missing, which is exactly the kind
-    // of broken state someone would be filing a bug about.
+    // of broken state someone would be filing a bug about. Such a report has no
+    // author, so it never reaches the public board (see `listFeedbackBoard`),
+    // and it is rate limited by wallet instead of by profile — any keypair can
+    // sign a challenge, so the limit cannot depend on a profile existing.
     const { profileData } = await getProfile(wallet);
     const profileId = profileData?.id ?? null;
 
-    if (profileId !== null) {
-      const recent = await countRecentFeedbackPosts(profileId);
-      if (recent >= FEEDBACK_HOURLY_LIMIT) {
-        return sendError(res, 'Too many reports sent in the last hour. Please try again later.', null, 429);
-      }
+    const recent = await countRecentFeedbackPosts(profileId !== null ? { profileId } : { walletAddress: wallet });
+    if (recent >= FEEDBACK_HOURLY_LIMIT) {
+      return sendError(res, 'Too many reports sent in the last hour. Please try again later.', null, 429);
     }
 
     // The profile's own language setting first — that is the copy the user was

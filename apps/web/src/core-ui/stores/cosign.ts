@@ -10,12 +10,21 @@ import { create } from 'zustand';
  */
 type CosignSheetState = {
   open: boolean;
+  /**
+   * The sheet is checking an approval's effect, or showing that it did not
+   * land. The request is usually gone from the pending list by then, so the
+   * host must not close the sheet just because that list is empty.
+   */
+  holding: boolean;
+  setHolding: (holding: boolean) => void;
   openCosign: () => void;
   closeCosign: () => void;
 };
 
 export const useCosignStore = create<CosignSheetState>((set) => ({
   open: false,
+  holding: false,
+  setHolding: (holding) => set((state) => (state.holding === holding ? state : { holding })),
   openCosign: () => set({ open: true }),
   closeCosign: () => set({ open: false }),
 }));

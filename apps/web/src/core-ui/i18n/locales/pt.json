@@ -150,6 +150,7 @@
     "login": {
       "logoAlt": "Logo da Vaquita",
       "viewIntroAgain": "Ver a introdução de novo",
+      "signIn": "Entrar",
       "welcomeSubtitle": "Cadastre-se para começar a economizar com segurança",
       "welcomeTitle": "Bem-vindo",
       "legalNotice": "Ao continuar você concorda com nossos <terms>Termos de Serviço</terms> e nossa <privacy>Política de Privacidade</privacy>, e confirma que leu a <risk>Declaração de Riscos</risk>."
@@ -2102,6 +2103,7 @@
       "network": "Rede",
       "receive": "Receber",
       "selfCustodyDescription": "A Vaquita nunca guarda suas chaves. As transferências on-chain serão liberadas em breve.",
+      "selfCustodyDescriptionSend": "A Vaquita nunca guarda suas chaves.",
       "selfCustodyTitle": "Wallet de autocustódia",
       "send": "Enviar",
       "title": "Carteira",
@@ -2339,6 +2341,8 @@
         "doneTitle": "Depósito recebido",
         "amountHint": "Quanto você quer depositar, em {{currency}}?",
         "amountInvalid": "Digite um valor maior que zero.",
+        "minAmount": "O depósito mínimo é {{usdc}} USDC (cerca de {{fiat}} {{currency}}).",
+        "maxAmount": "O depósito máximo é {{usdc}} USDC (cerca de {{fiat}} {{currency}}).",
         "continue": "Continuar",
         "confirm": "Confirmar depósito",
         "changeAmount": "Mudar valor",
@@ -3117,6 +3121,10 @@
     "recovered": "Este dispositivo voltou a fazer parte da sua carteira."
   },
   "cosign": {
+    "confirming": "Verificando se chegou à rede…",
+    "notConfirmed": "Foi aprovado, mas {{asset}} ainda não está habilitado na sua carteira. Nada foi perdido. Tente de novo.",
+    "notConfirmedGeneric": "Foi aprovado, mas a rede ainda não confirmou. Nada foi perdido. Tente de novo.",
+    "retry": "Tentar de novo",
     "title": "Confirme neste aparelho",
     "oneOf": "{{index}} de {{count}}",
     "approve": "Aprovar",
@@ -3253,6 +3261,10 @@
     }
   },
   "confirmTx": {
+    "session": {
+      "title": "Entre na Vaquita",
+      "body": "Uma assinatura que prova que esta carteira é sua. Não move fundos."
+    },
     "title": "Confirmar",
     "confirm": "Confirmar",
     "reject": "Agora não",

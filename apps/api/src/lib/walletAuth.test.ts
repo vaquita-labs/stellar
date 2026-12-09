@@ -17,7 +17,8 @@ vi.mock('@vaquita/db', () => ({
   },
 }));
 
-const { buildAuthChallenge, verifyAuthChallenge, walletAuthDeps } = await import('./walletAuth');
+const { buildAuthChallenge, getOptionalSessionWallet, issueSessionToken, verifyAuthChallenge, walletAuthDeps } =
+  await import('./walletAuth');
 // Horizon stays out of unit tests: by default the account is not on the ledger
 // yet, so its master key is its only signer.
 const notOnLedger = async () => null;
@@ -181,5 +182,23 @@ describe('wallet challenge signers', () => {
     expect(redeemed.size).toBe(0);
     walletAuthDeps.accountSigners = notOnLedger;
     await expect(verifyAuthChallenge(signed(transaction, wallet), wallet.publicKey())).resolves.toBe(wallet.publicKey());
+  });
+});
+
+describe('optional session wallet', () => {
+  const wallet = Keypair.random().publicKey();
+
+  it('names the wallet of a valid bearer token', () => {
+    const { token } = issueSessionToken(wallet);
+    expect(getOptionalSessionWallet({ headers: { authorization: `Bearer ${token}` } })).toBe(wallet);
+  });
+
+  it('is null without a token, with a malformed one, or with a forged one', () => {
+    const { token } = issueSessionToken(wallet);
+    const forged = `${token.slice(0, -2)}xx`;
+    expect(getOptionalSessionWallet({ headers: {} })).toBeNull();
+    expect(getOptionalSessionWallet({ headers: { authorization: 'Bearer nope' } })).toBeNull();
+    expect(getOptionalSessionWallet({ headers: { authorization: `Bearer ${forged}` } })).toBeNull();
+    expect(getOptionalSessionWallet({ headers: { authorization: token } })).toBeNull();
   });
 });

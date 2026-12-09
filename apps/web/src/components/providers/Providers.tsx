@@ -25,6 +25,7 @@ import { GameClockSync } from './GameClockSync';
 import { PostHogProvider } from './PostHogProvider';
 import { useAuthGate } from './useAuthGate';
 import { useWalletBalanceRefreshOnMount } from '@/core-ui/hooks/useWalletBalanceRefresh';
+import { createGuardedStorage, QUERY_CACHE_KEY } from './queryCachePersistence';
 import { useConsoleToAbly } from './useConsoleToAbly';
 import { usePollarOverlayGuard } from './usePollarOverlayGuard';
 import { useViewportVh } from './useViewportVh';
@@ -109,9 +110,8 @@ export function Providers({ children }: { children: ReactNode }) {
   // values survive a deploy.
   const [persister] = useState(() =>
     createSyncStoragePersister({
-      key: 'vaquita-rq-cache',
-      storage:
-        typeof window !== 'undefined' ? window.localStorage : { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      key: QUERY_CACHE_KEY,
+      storage: createGuardedStorage(),
       // Without a `retry` the persister is silently all-or-nothing: its
       // `setItem` is wrapped in a bare try/catch that returns the error, and
       // with nothing to retry the write is simply abandoned — nothing stored,

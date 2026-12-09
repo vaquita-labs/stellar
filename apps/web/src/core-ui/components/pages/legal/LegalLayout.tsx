@@ -1,6 +1,8 @@
 'use client';
 
 import { PageHeader } from '@/core-ui/components/molecules/PageHeader';
+import { useIsAuthenticated } from '@/core-ui/hooks/useIsAuthenticated';
+import { useRouter } from 'next/navigation';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,7 +10,7 @@ interface LegalLayoutProps {
   title: string;
   /** ISO date (YYYY-MM-DD) of the last revision shown to the user. */
   lastUpdated: string;
-  /** Optional back href (defaults to settings). */
+  /** Fallback when there is no history to go back to (defaults to settings, or /login without a session). */
   backHref?: string;
   children: ReactNode;
 }
@@ -23,12 +25,32 @@ const formatDate = (iso: string) => {
   });
 };
 
-export function LegalLayout({ title, lastUpdated, backHref = '/profile/settings', children }: LegalLayoutProps) {
+export function LegalLayout({ title, lastUpdated, backHref, children }: LegalLayoutProps) {
   const { t } = useTranslation();
+  const router = useRouter();
+  const isAuthenticated = useIsAuthenticated();
+
+  // These pages are public: they open from the login screen (in a new tab, so no
+  // history) and from Settings. Back goes where the user came from when that was
+  // this app; otherwise to the login without a session, or Settings with one.
+  const goBack = () => {
+    let fromApp = false;
+    try {
+      fromApp = !!document.referrer && new URL(document.referrer).origin === window.location.origin;
+    } catch {
+      fromApp = false;
+    }
+    if (window.history.length > 1 && fromApp) {
+      router.back();
+    } else {
+      router.replace(backHref ?? (isAuthenticated ? '/profile/settings' : '/login'));
+    }
+  };
+
   return (
     <div className="h-full overflow-y-auto bg-background">
       <div className="mx-auto w-full max-w-2xl px-4 sm:px-6 py-5 sm:py-8 flex flex-col gap-6 pb-16">
-        <PageHeader title={title} backHref={backHref} className="border-b border-black/10 pb-3" />
+        <PageHeader title={title} onBack={goBack} className="border-b border-black/10 pb-3" />
 
         {/* Last updated meta */}
         <div className="flex items-center justify-between rounded-2xl bg-white border border-black border-b-2 px-4 py-3">
