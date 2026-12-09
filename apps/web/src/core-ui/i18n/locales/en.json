@@ -2983,6 +2983,8 @@
       "10": "You don't have enough USDC in your wallet to cover this amount. Add funds and try again.",
       "13": "Your wallet needs to enable USDC first. Add the USDC trustline and try again."
     },
+    "feeLimit": "The network fee for this transaction is higher than usual right now. Nothing was charged. Please try again later.",
+    "blocked": "This operation isn't available right now. Nothing was charged. Please try again later.",
     "withdrawPaymentLeg": "Your money is out of savings and in your wallet, but the payment to {{destination}} did not go through. You can finish it from here."
   },
   "migration": {

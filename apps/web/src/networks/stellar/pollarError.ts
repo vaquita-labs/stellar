@@ -50,6 +50,33 @@ export class TxPendingError extends Error {
   }
 }
 
+/**
+ * A transaction Pollar refused with a precise backend code (`TX_FEE_LIMIT_EXCEEDED`,
+ * `OPERATION_BLOCKED`, …). The code is the reason; the message is only for logs.
+ * The code is also appended to the message, so it survives a caller that rewraps
+ * the error as a plain `Error(message)`.
+ */
+export class PollarTxError extends Error {
+  readonly code: string;
+
+  constructor(message: string, code: string) {
+    super(`${message} [${code}]`);
+    this.name = 'PollarTxError';
+    this.code = code;
+  }
+}
+
+export const isPollarTxError = (error: unknown): error is PollarTxError => error instanceof PollarTxError;
+
+/**
+ * The precise backend code of a failed outcome, or null. `TX_FAILED` is Pollar's
+ * generic bucket ("an on-chain failure, see `code`"), so on its own it says nothing.
+ */
+export const outcomeErrorCode = (outcome: PollarErrorInfo, lastError: PollarErrorInfo | null): string | null => {
+  const code = outcome.code || lastError?.code;
+  return code && code !== 'TX_FAILED' ? code : null;
+};
+
 /** True when `error` is a still-confirming transaction rather than a failed one. */
 export const isTxPendingError = (error: unknown): error is TxPendingError => error instanceof TxPendingError;
 
@@ -77,7 +104,12 @@ export const describeOutcomeError = (
   const explicit = outcome.details || outcome.message || lastError?.details || lastError?.message;
   if (explicit) return explicit;
   const phase = outcome.phase || lastError?.phase;
-  // Falló en la firma sin motivo → el usuario canceló/rechazó en la wallet.
+  const code = outcomeErrorCode(outcome, lastError);
+  // Falló en la firma sin motivo → el usuario canceló/rechazó en la wallet. Pero
+  // si el backend mandó un código (p. ej. TX_FEE_LIMIT_EXCEEDED en la fase
+  // combinada `building-signing-submitting`), el motivo es ese y no una
+  // cancelación: decir "cancelaste" ahí es mentirle al usuario.
+  if (code && code !== 'TX_SIGN_FAILED') return fallback;
   if (phase === 'signing' || phase === 'building-signing-submitting') {
     return 'User declined the signature request in the wallet';
   }
@@ -173,7 +205,9 @@ export const submitAndSettle = async <T extends PollarErrorInfo & { status: stri
   const { outcome, lastError } = await runWithErrorCapture(client, fn, onBroadcast);
 
   if (outcome.status === 'error') {
-    throw new Error(describeOutcomeError(outcome, lastError, fallback));
+    const message = describeOutcomeError(outcome, lastError, fallback);
+    const code = outcomeErrorCode(outcome, lastError);
+    throw code ? new PollarTxError(message, code) : new Error(message);
   }
   // Un outcome no-error sin hash no es algo que el SDK produzca; si pasara, no hay
   // nada que verificar ni que mostrar, así que se trata como fallo.

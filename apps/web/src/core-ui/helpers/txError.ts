@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { isTxPendingError } from '@/networks/stellar/pollarError';
+import { isPollarTxError, isTxPendingError } from '@/networks/stellar/pollarError';
 import { isVaultContractError } from '@/networks/stellar/vaultError';
 import { isWithdrawPaymentError } from '@/networks/stellar/withdrawError';
 
@@ -31,6 +31,44 @@ const CONTRACT_ERROR_KEYS: Record<number, { key: string; fallback: string }> = {
     fallback: 'Your wallet needs to enable USDC first. Add the USDC trustline and try again.',
   },
 };
+
+// Códigos de Pollar (backend) → mensaje. El código es el motivo exacto, así que
+// gana sobre cualquier regex del texto. `null` = el código no alcanza para
+// decidir (una falla de firma puede ser una cancelación): sigue la escalera.
+const POLLAR_CODE_KEYS: Record<string, { key: string; fallback: string } | null> = {
+  TX_FEE_LIMIT_EXCEEDED: {
+    key: 'txError.feeLimit',
+    fallback: 'The network fee for this transaction is higher than usual right now. Nothing was charged. Please try again later.',
+  },
+  OPERATION_BLOCKED: {
+    key: 'txError.blocked',
+    fallback: "This operation isn't available right now. Nothing was charged. Please try again later.",
+  },
+  TX_INSUFFICIENT_BALANCE: {
+    key: 'txError.balance',
+    fallback: "You don't have enough balance to cover this transaction and its network fee.",
+  },
+  TX_INSUFFICIENT_FEE: {
+    key: 'txError.balance',
+    fallback: "You don't have enough balance to cover this transaction and its network fee.",
+  },
+  TX_LOW_RESERVE: {
+    key: 'txError.balance',
+    fallback: "You don't have enough balance to cover this transaction and its network fee.",
+  },
+  TX_NO_TRUSTLINE: {
+    key: 'txError.trustline',
+    fallback: 'Your wallet needs to enable USDC first. Add the USDC trustline and try again.',
+  },
+  TX_CONTRACT_FAILED: { key: 'txError.contractGeneric', fallback: 'The network rejected the transaction. Please try again.' },
+  TX_SUBMIT_UNCONFIRMED: {
+    key: 'txError.timeout',
+    fallback: 'The network is taking longer than usual. Check your balance before trying again.',
+  },
+  TX_SIGN_FAILED: null,
+};
+
+const POLLAR_CODE_RE = /\b(TX_[A-Z_]+|OPERATION_BLOCKED)\b/;
 
 /**
  * Convierte un error de transacción (que puede venir como un `HostError` enorme
@@ -93,13 +131,24 @@ export const humanizeTxError = (
 
   if (!raw) return { title: generic, raw };
 
+  // Pollar mandó el código exacto del rechazo. Va antes de la regex de
+  // cancelación: el detalle de un TX_FEE_LIMIT_EXCEEDED puede decir "rejected"
+  // y se leía como "cancelaste la firma" cuando el usuario no canceló nada.
+  const code = isPollarTxError(error) ? error.code : raw.match(POLLAR_CODE_RE)?.[1];
+  if (code && POLLAR_CODE_KEYS[code] !== null) {
+    const known = POLLAR_CODE_KEYS[code];
+    return { title: known ? tr(known.key, known.fallback) : generic, raw };
+  }
+
   // El usuario canceló/rechazó la firma en su wallet: no es un fallo real. Cada
   // wallet lo reporta distinto, así que cubrimos los textos habituales:
   //  - externas (Freighter/xBull/Albedo): "user declined/rejected", "denied"…
+  //    Un "rejected" suelto NO alcanza: la red, el sponsor o el contrato también
+  //    "rechazan", y eso no es una cancelación del usuario.
   //  - smart/passkey (WebAuthn): DOMException NotAllowedError, "operation either
   //    timed out or was not allowed", AbortError → "aborted".
   if (
-    /declin|reject|denied|cancell?ed|user cancel|dismiss|not allowed|notallowed|was not allowed|abort|user closed|closed the (popup|window|modal)|operation either timed out/i.test(
+    /declin|user rejected|rejected by (the )?user|denied|cancell?ed|user cancel|dismiss|not allowed|notallowed|was not allowed|abort|user closed|closed the (popup|window|modal)|operation either timed out/i.test(
       raw,
     )
   ) {
