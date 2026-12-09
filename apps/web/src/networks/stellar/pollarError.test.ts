@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   awaitTxSettlement,
   describeOutcomeError,
+  isPollarTxError,
   isTxPendingError,
   runWithErrorCapture,
   submitAndSettle,
@@ -55,6 +56,15 @@ describe('describeOutcomeError', () => {
       'User declined the signature request in the wallet',
     );
     expect(describeOutcomeError({}, { phase: 'building-signing-submitting' }, 'fallback')).toBe(
+      'User declined the signature request in the wallet',
+    );
+  });
+
+  it('does not read a coded failure in the combined phase as a cancellation', () => {
+    expect(
+      describeOutcomeError({}, { phase: 'building-signing-submitting', code: 'TX_FEE_LIMIT_EXCEEDED' }, 'fallback'),
+    ).toBe('fallback');
+    expect(describeOutcomeError({ phase: 'signing', code: 'TX_SIGN_FAILED' }, null, 'fallback')).toBe(
       'User declined the signature request in the wallet',
     );
   });
@@ -173,6 +183,33 @@ describe('submitAndSettle', () => {
 
     expect(result).toEqual({ hash: 'HASH' });
     expect(client.statusCalls()).toBe(1);
+  });
+
+  it('throws a PollarTxError that keeps the backend code of a refused submission', async () => {
+    const client = makeClient();
+    const error = await submitAndSettle(
+      client,
+      async () => ({ status: 'error' as const, phase: 'building-signing-submitting', code: 'TX_FEE_LIMIT_EXCEEDED' }),
+      'Pollar deposit failed',
+      FAST,
+    ).catch((e: unknown) => e);
+
+    expect(isPollarTxError(error)).toBe(true);
+    expect((error as { code: string }).code).toBe('TX_FEE_LIMIT_EXCEEDED');
+    expect((error as Error).message).toBe('Pollar deposit failed [TX_FEE_LIMIT_EXCEEDED]');
+  });
+
+  it('treats the generic TX_FAILED bucket as no code', async () => {
+    const client = makeClient();
+    const error = await submitAndSettle(
+      client,
+      async () => ({ status: 'error' as const, details: 'boom', code: 'TX_FAILED' }),
+      'failed',
+      FAST,
+    ).catch((e: unknown) => e);
+
+    expect(isPollarTxError(error)).toBe(false);
+    expect((error as Error).message).toBe('boom');
   });
 
   it('throws when a pending submission turns out to have failed on chain', async () => {

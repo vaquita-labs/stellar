@@ -2983,6 +2983,8 @@
       "10": "Você não tem USDC suficiente na carteira para cobrir este valor. Adicione fundos e tente de novo.",
       "13": "Sua carteira precisa habilitar o USDC primeiro. Adicione a trustline de USDC e tente de novo."
     },
+    "feeLimit": "A taxa da rede para esta transação está mais alta do que o normal agora. Nada foi cobrado. Tente novamente mais tarde.",
+    "blocked": "Esta operação não está disponível no momento. Nada foi cobrado. Tente novamente mais tarde.",
     "withdrawPaymentLeg": "Seu dinheiro saiu da poupança e está na sua carteira, mas o pagamento para {{destination}} não foi feito. Você pode concluí-lo aqui."
   },
   "migration": {
