@@ -4,6 +4,7 @@ import {
   buildAuthChallenge,
   isValidWalletAddress,
   issueSessionToken,
+  revokeSessionToken,
   verifyAuthChallenge,
 } from '../../lib/walletAuth';
 
@@ -38,6 +39,20 @@ router.post('/verify', async (req, res) => {
     req.log.warn({ err, walletAddress }, 'Challenge verification failed');
     return sendError(res, 'Could not verify the wallet signature.', null, 401);
   }
+});
+
+// Server-side logout: the session token joins the revocation list. Always 200 and
+// never says whether the token was valid, so it cannot be used as an oracle.
+router.post('/logout', async (req, res) => {
+  const header = req.headers.authorization ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null;
+  try {
+    await revokeSessionToken(token);
+  } catch (err) {
+    req.log.warn({ err }, 'Could not revoke session token');
+  }
+  req.log.info('POST /auth/logout');
+  return sendSuccess(res, { loggedOut: true });
 });
 
 export default router;

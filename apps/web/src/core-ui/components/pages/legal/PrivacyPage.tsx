@@ -22,7 +22,7 @@ export function PrivacyPage() {
       <h2>{t('auth.privacy.collect.heading')}</h2>
       <p>{t('auth.privacy.collect.intro')}</p>
       <ul>
-        {['account', 'financial', 'social', 'device', 'diagnostics', 'kyc'].map((key) => (
+        {['account', 'financial', 'social', 'device', 'usage', 'diagnostics', 'kyc'].map((key) => (
           <li key={key}>
             <Trans i18nKey={`auth.privacy.collect.${key}`} components={bold} />
           </li>
@@ -39,7 +39,7 @@ export function PrivacyPage() {
       <h2>{t('auth.privacy.share.heading')}</h2>
       <p>{t('auth.privacy.share.intro')}</p>
       <ul>
-        {['pollar', 'anclap', 'ably', 'infra', 'observability', 'push', 'qr', 'embeds', 'rpc', 'dune'].map((key) => (
+        {['pollar', 'anclap', 'ably', 'infra', 'analytics', 'observability', 'push', 'qr', 'embeds', 'rpc', 'dune'].map((key) => (
           <li key={key}>
             <Trans i18nKey={`auth.privacy.share.${key}`} components={bold} />
           </li>
@@ -56,7 +56,7 @@ export function PrivacyPage() {
       <h2>{t('auth.privacy.storage.heading')}</h2>
       <p>{t('auth.privacy.storage.intro')}</p>
       <ul>
-        {['session', 'cache', 'prefs', 'thirdParty'].map((key) => (
+        {['session', 'cache', 'prefs', 'analytics', 'thirdParty'].map((key) => (
           <li key={key}>{t(`auth.privacy.storage.${key}`)}</li>
         ))}
       </ul>

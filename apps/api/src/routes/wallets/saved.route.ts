@@ -3,6 +3,7 @@ import { getSessionWallet, requireSessionWallet } from '../../lib/walletAuth';
 import {
   createSavedWallet,
   deleteSavedWallet,
+  findActiveSavedWallet,
   getProfile,
   getSavedWallets,
   sendError,
@@ -38,42 +39,60 @@ const isUniqueViolation = (err: unknown): boolean =>
 
 type Validated = { label: string; address: string; memo: string | null; network: string };
 
+/** Stable machine codes the web translates; `message` stays English for older clients. */
+export type SavedWalletErrorCode =
+  | 'label_required'
+  | 'label_too_long'
+  | 'address_required'
+  | 'address_too_long'
+  | 'address_has_spaces'
+  | 'memo_too_long'
+  | 'network_required'
+  | 'network_unsupported'
+  | 'already_saved'
+  | 'not_found'
+  | 'profile_not_found';
+
+type Failure = { ok: false; message: string; code: SavedWalletErrorCode };
+
+const fail = (code: SavedWalletErrorCode, message: string): Failure => ({ ok: false, message, code });
+
 /** Validates a create payload, returning either the cleaned fields or a user-facing message. */
-function validateCreate(body: unknown): { ok: true; value: Validated } | { ok: false; message: string } {
+function validateCreate(body: unknown): { ok: true; value: Validated } | Failure {
   const raw = (body ?? {}) as { label?: unknown; address?: unknown; memo?: unknown; network?: unknown };
 
   const labelResult = validateLabel(raw.label);
   if (!labelResult.ok) return labelResult;
 
   const address = typeof raw.address === 'string' ? raw.address.trim() : '';
-  if (!address) return { ok: false, message: 'An address is required.' };
+  if (!address) return fail('address_required', 'An address is required.');
   if (address.length > ADDRESS_MAX) {
-    return { ok: false, message: `The address must be at most ${ADDRESS_MAX} characters.` };
+    return fail('address_too_long', `The address must be at most ${ADDRESS_MAX} characters.`);
   }
-  if (/\s/.test(address)) return { ok: false, message: 'The address cannot contain spaces.' };
+  if (/\s/.test(address)) return fail('address_has_spaces', 'The address cannot contain spaces.');
 
   // Memo is optional: some exchanges require a memo/tag to credit the deposit,
   // most self-custody wallets need none. A blank memo collapses to null.
   const memoRaw = typeof raw.memo === 'string' ? raw.memo.trim() : '';
   if (memoRaw.length > MEMO_MAX) {
-    return { ok: false, message: `The memo must be at most ${MEMO_MAX} characters.` };
+    return fail('memo_too_long', `The memo must be at most ${MEMO_MAX} characters.`);
   }
   const memo = memoRaw.length > 0 ? memoRaw : null;
 
   const network = typeof raw.network === 'string' ? raw.network.trim() : '';
-  if (!network) return { ok: false, message: 'A network is required.' };
+  if (!network) return fail('network_required', 'A network is required.');
   if (!SUPPORTED_NETWORKS.has(network)) {
-    return { ok: false, message: `Unsupported network: ${network}` };
+    return fail('network_unsupported', `Unsupported network: ${network}`);
   }
 
   return { ok: true, value: { label: labelResult.value.label, address, memo, network } };
 }
 
-function validateLabel(value: unknown): { ok: true; value: { label: string } } | { ok: false; message: string } {
+function validateLabel(value: unknown): { ok: true; value: { label: string } } | Failure {
   const label = typeof value === 'string' ? value.trim() : '';
-  if (!label) return { ok: false, message: 'A name is required.' };
+  if (!label) return fail('label_required', 'A name is required.');
   if (label.length > LABEL_MAX) {
-    return { ok: false, message: `The name must be at most ${LABEL_MAX} characters.` };
+    return fail('label_too_long', `The name must be at most ${LABEL_MAX} characters.`);
   }
   return { ok: true, value: { label } };
 }
@@ -85,7 +104,7 @@ async function resolveProfileId(res: any, req: any): Promise<number | null> {
 
   if (!success || !profileData) {
     req.log.error({ errors, errorMessage, wallet }, 'Profile not resolved for saved wallets');
-    sendError(res, errorMessage ?? 'Profile not resolved', errors, 404);
+    sendError(res, errorMessage ?? 'Profile not resolved', { ...(errors ?? {}), code: 'profile_not_found' }, 404);
     return null;
   }
 
@@ -115,10 +134,11 @@ router.get('/', requireSessionWallet, async (req, res) => {
 
 router.post('/', requireSessionWallet, async (req, res) => {
   const validation = validateCreate(req.body);
-  if (!validation.ok) return sendError(res, validation.message, null, 400);
+  if (!validation.ok) return sendError(res, validation.message, { code: validation.code }, 400);
 
+  let profileId: number | null = null;
   try {
-    const profileId = await resolveProfileId(res, req);
+    profileId = await resolveProfileId(res, req);
     if (profileId === null) return;
 
     const row = await createSavedWallet({ profileId, ...validation.value });
@@ -126,7 +146,20 @@ router.post('/', requireSessionWallet, async (req, res) => {
     return sendSuccess(res, toSavedWalletResponseDTO(row));
   } catch (err) {
     if (isUniqueViolation(err)) {
-      return sendError(res, 'You already saved that address for this network.', null, 409);
+      // Saved vaquitags and saved wallets are the SAME row (an address is a
+      // "vaquitag" when it belongs to a Vaquita user), so the collision usually
+      // means it is already listed under Vaquitag. Tell the web which label it
+      // is stored under so it can say where to find it.
+      let existingLabel: string | null = null;
+      try {
+        if (profileId !== null) {
+          existingLabel =
+            (await findActiveSavedWallet(profileId, validation.value.address, validation.value.network))?.label ?? null;
+        }
+      } catch {
+        // best effort: the 409 is still correct without the label
+      }
+      return sendError(res, 'You already saved that address for this network.', { code: 'already_saved', existingLabel }, 409);
     }
     req.log.error({ err }, 'Failed to create saved wallet');
     return sendError(res, 'Failed to create saved wallet', null, 500);
@@ -139,17 +172,17 @@ router.post('/', requireSessionWallet, async (req, res) => {
 
 router.patch('/:id', requireSessionWallet, async (req, res) => {
   const { id } = req.params as { id: string };
-  if (!UUID_RE.test(id)) return sendError(res, 'Saved wallet not found.', null, 404);
+  if (!UUID_RE.test(id)) return sendError(res, 'Saved wallet not found.', { code: 'not_found' }, 404);
 
   const validation = validateLabel((req.body ?? {}).label);
-  if (!validation.ok) return sendError(res, validation.message, null, 400);
+  if (!validation.ok) return sendError(res, validation.message, { code: validation.code }, 400);
 
   try {
     const profileId = await resolveProfileId(res, req);
     if (profileId === null) return;
 
     const row = await updateSavedWallet(id, profileId, { label: validation.value.label });
-    if (!row) return sendError(res, 'Saved wallet not found.', null, 404);
+    if (!row) return sendError(res, 'Saved wallet not found.', { code: 'not_found' }, 404);
 
     req.log.info({ profileId, savedWalletId: id }, 'Saved wallet renamed');
     return sendSuccess(res, toSavedWalletResponseDTO(row));
@@ -165,14 +198,14 @@ router.patch('/:id', requireSessionWallet, async (req, res) => {
 
 router.delete('/:id', requireSessionWallet, async (req, res) => {
   const { id } = req.params as { id: string };
-  if (!UUID_RE.test(id)) return sendError(res, 'Saved wallet not found.', null, 404);
+  if (!UUID_RE.test(id)) return sendError(res, 'Saved wallet not found.', { code: 'not_found' }, 404);
 
   try {
     const profileId = await resolveProfileId(res, req);
     if (profileId === null) return;
 
     const deleted = await deleteSavedWallet(id, profileId);
-    if (!deleted) return sendError(res, 'Saved wallet not found.', null, 404);
+    if (!deleted) return sendError(res, 'Saved wallet not found.', { code: 'not_found' }, 404);
 
     req.log.info({ profileId, savedWalletId: id }, 'Saved wallet deleted');
     return sendSuccess(res, { id });

@@ -166,6 +166,7 @@ function MyQrView({ url, displayName, handle, avatarConfig, avatarSeed }: MyQrVi
       <div className="relative rounded-2xl bg-white border-2 border-black border-b-4 p-3 w-fit">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
+          data-ph-block
           ref={qrImgRef}
           src={qrSrc}
           alt={t('social.share.qrAlt', { handle })}

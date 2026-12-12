@@ -11,11 +11,12 @@ import {
   sendError,
   sendSuccess,
 } from '@vaquita/shared';
+import { requireWalletSession } from '../../lib/walletAuth';
 
 /**
  * What a wallet's flexible savings earned (`/earnings`), per calendar bucket in
- * the user's time zone. Read-only and public by wallet, like the deposits: the
- * figures derive from an on-chain balance anyone can read.
+ * the user's time zone. Read-only but private: the caller must hold the wallet's
+ * own session token (`requireWalletSession`), the address in the URL is not enough.
  */
 const router = Router();
 
@@ -36,6 +37,12 @@ const asyncHandler =
 
 router.get(
   '/network/:networkName/wallet/:walletAddress',
+  requireWalletSession as unknown as RequestHandler<
+    { networkName: string; walletAddress: string },
+    unknown,
+    unknown,
+    { period?: string; count?: string; tz?: string; token?: string }
+  >,
   asyncHandler<
     { networkName: string; walletAddress: string },
     { period?: string; count?: string; tz?: string; token?: string }

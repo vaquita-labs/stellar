@@ -3,6 +3,7 @@
 import { clearLocalSession } from '@/components/providers/queryCachePersistence';
 import { usePollar } from '@pollar/react';
 import { useQueryClient } from '@tanstack/react-query';
+import { revokeWalletSession } from '@/networks/stellar/walletSession';
 import { setActiveAdapter } from '@/networks/stellar/wallet/registry';
 import { useConfigStore } from '../stores';
 
@@ -19,6 +20,8 @@ import { useConfigStore } from '../stores';
  * included) are dropped too: they live in localStorage and would otherwise stay
  * for the next person on this browser.
  *
+ * The API session token is revoked server-side first (fire-and-forget).
+ *
  * Must be called from within the `PollarProvider` tree.
  */
 export const useLogout = () => {
@@ -27,6 +30,8 @@ export const useLogout = () => {
   const setWalletAddress = useConfigStore((s) => s.setWalletAddress);
 
   return async () => {
+    // Before anything clears the token: the API must learn it is dead.
+    revokeWalletSession();
     try {
       await logout();
     } finally {

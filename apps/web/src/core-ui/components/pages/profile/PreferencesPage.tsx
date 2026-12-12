@@ -1,7 +1,7 @@
 'use client';
 
 import { ListBox, Select, Switch, toast } from '@heroui/react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiChevronDown, FiLoader } from 'react-icons/fi';
 import i18n, { isSupportedLanguage } from '../../../i18n';
@@ -215,7 +215,12 @@ export function PreferencesPage({ onBack }: { onBack?: () => void } = {}) {
 
   // Backend-driven (from `GET /api/v1/config` → config store), no longer hardcoded.
   const currencies: Option[] = network?.currencies ?? [];
-  const languages: Option[] = network?.languages ?? [];
+  // Only the languages the app ships texts for: the backend list can be longer
+  // (Italian was offered here with no Italian locale, and the app just stayed put).
+  const languages: Option[] = useMemo(
+    () => (network?.languages ?? []).filter((l) => isSupportedLanguage(l.id)),
+    [network?.languages],
+  );
 
   const [language, setLanguage] = useState('en');
   const [currency, setCurrency] = useState('usd');
@@ -238,7 +243,8 @@ export function PreferencesPage({ onBack }: { onBack?: () => void } = {}) {
   // fallback effects above still pick the first config option when it's empty
   // (never set) or stale (no longer offered).
   useEffect(() => {
-    if (data?.language) setLanguage(data.language);
+    // A saved language the app cannot show is not a selection: keep the one in use.
+    if (isSupportedLanguage(data?.language)) setLanguage(data.language);
   }, [data?.language]);
 
   useEffect(() => {

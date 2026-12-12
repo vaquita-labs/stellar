@@ -33,7 +33,7 @@ export const useLikedMapWallets = () => {
   return useQuery({
     queryKey: likedMapWalletsKey(network?.networkName, walletAddress),
     queryFn: async () => {
-      const data = await getJson<LikedMapWalletsResponseDTO>(`/map-likes/wallet/${walletAddress}/liked`);
+      const data = await getJson<LikedMapWalletsResponseDTO>(`/map-likes/wallet/${walletAddress}/liked`, undefined, walletAddress);
       return (data?.wallets ?? []).map((w) => w.toLowerCase());
     },
     enabled: !!network?.networkName && !!walletAddress,
@@ -88,8 +88,8 @@ export const useToggleMapLike = () => {
     mutationFn: async ({ targetWallet, isLiked }) => {
       if (!walletAddress) throw new Error('No connected wallet');
       return isLiked
-        ? delJson<MapLikeResponseDTO>(`/map-likes/wallet/${walletAddress}/like/${targetWallet}`)
-        : postJson<MapLikeResponseDTO>(`/map-likes/wallet/${walletAddress}/like`, { targetWallet });
+        ? delJson<MapLikeResponseDTO>(`/map-likes/wallet/${walletAddress}/like/${targetWallet}`, undefined, walletAddress)
+        : postJson<MapLikeResponseDTO>(`/map-likes/wallet/${walletAddress}/like`, { targetWallet }, undefined, walletAddress);
     },
     onMutate: async ({ targetWallet, isLiked }) => {
       const countKey = mapLikeCountKey(network?.networkName, targetWallet);

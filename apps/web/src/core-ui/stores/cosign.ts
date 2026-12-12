@@ -17,6 +17,13 @@ type CosignSheetState = {
    */
   holding: boolean;
   setHolding: (holding: boolean) => void;
+  /**
+   * Assets a flow is enabling right now (the Argentina deposit wanting ARS).
+   * A trustline for an on-demand asset is hidden from this sheet unless it is
+   * listed here, because only the flow that needs it should ask for it.
+   */
+  wantedAssets: readonly string[];
+  setWantedAssets: (assets: readonly string[]) => void;
   openCosign: () => void;
   closeCosign: () => void;
 };
@@ -25,9 +32,28 @@ export const useCosignStore = create<CosignSheetState>((set) => ({
   open: false,
   holding: false,
   setHolding: (holding) => set((state) => (state.holding === holding ? state : { holding })),
+  wantedAssets: [],
+  setWantedAssets: (wantedAssets) => set({ wantedAssets }),
   openCosign: () => set({ open: true }),
   closeCosign: () => set({ open: false }),
 }));
+
+/**
+ * Say that a flow is enabling `code` in the wallet while `run` goes, so its
+ * approval is shown instead of being held back as a sign-up leftover.
+ */
+export async function withAssetWanted<T>(code: string, run: () => Promise<T>): Promise<T> {
+  const upper = code.toUpperCase();
+  const { wantedAssets, setWantedAssets } = useCosignStore.getState();
+  setWantedAssets([...wantedAssets, upper]);
+  try {
+    return await run();
+  } finally {
+    const current = useCosignStore.getState().wantedAssets;
+    const at = current.indexOf(upper);
+    useCosignStore.getState().setWantedAssets(at < 0 ? current : [...current.slice(0, at), ...current.slice(at + 1)]);
+  }
+}
 
 export const openCosign = () => useCosignStore.getState().openCosign();
 

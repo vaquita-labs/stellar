@@ -9,6 +9,8 @@ vi.mock('@vaquita/db', () => ({ prisma }));
 
 const {
   MAX_BUCKETS,
+  allocateStretches,
+  bucketEarnings,
   bucketsEndingNow,
   computePassiveEarnings,
   earningStretches,
@@ -115,7 +117,7 @@ describe('earningStretches', () => {
     expect(s[0]!.rate * DAY).toBeCloseTo(10, 9); // 160 - 100 - 50
   });
 
-  it('never reports a loss, and carries the last pace to now', () => {
+  it('never reports a loss, and carries the average pace so far to now', () => {
     const samples = [
       { observedAt: 0, balance: 100 },
       { observedAt: DAY, balance: 90 }, // a withdrawal nobody recorded
@@ -124,7 +126,9 @@ describe('earningStretches', () => {
     const s = earningStretches(samples, [], 3 * DAY);
     expect(s[0]!.rate).toBe(0);
     expect(s[1]!.rate * DAY).toBeCloseTo(1, 9);
-    expect(s[2]).toEqual({ from: 2 * DAY, to: 3 * DAY, rate: s[1]!.rate });
+    // The loss day counts as a day of nothing: (0 + 1) over two days = 0.5 a day, not the last day's 1.
+    expect(s[2]).toMatchObject({ from: 2 * DAY, to: 3 * DAY, measured: false });
+    expect(s[2]!.rate * DAY).toBeCloseTo(0.5, 9);
   });
 
   it('treats an unrecorded drop as zero even when a partial flow is present', () => {
@@ -140,7 +144,7 @@ describe('earningStretches', () => {
 
   it('is empty with one sample or none', () => {
     expect(earningStretches([], [], DAY)).toEqual([]);
-    expect(earningStretches([{ observedAt: 0, balance: 5 }], [], DAY)).toEqual([{ from: 0, to: DAY, rate: 0 }]);
+    expect(earningStretches([{ observedAt: 0, balance: 5 }], [], DAY)).toMatchObject([{ from: 0, to: DAY, rate: 0, measured: false }]);
   });
 
   it('zeros a stretch that outruns the vault and does not carry that pace', () => {
@@ -279,5 +283,111 @@ describe('getPassiveEarnings', () => {
 
     expect(out.totalEarned).toBe(0);
     expect(out.buckets.every((b) => b.earned === 0)).toBe(true);
+  });
+});
+
+// BUG-047: "earned so far" fell from $0.0011 to $0.0008 within minutes and a closed
+// day changed after it was shown, with no movement in the account.
+describe('earnings that were already shown do not move when a later sample arrives', () => {
+  const HOUR = 3_600_000;
+  const at = (d: number, h: number, min = 0) => midnight(d) + h * HOUR + min * 60_000;
+  const READ = { flows: [], period: 'daily' as const, count: 4, timeZone: TZ };
+
+  /** The algorithm before the fix, kept here to show what it did: even spread, last pace carried. */
+  const legacy = (samples: { observedAt: number; balance: number }[], now: number) => {
+    const stretches: { from: number; to: number; rate: number }[] = [];
+    for (let i = 1; i < samples.length; i++) {
+      const [a, b] = [samples[i - 1]!, samples[i]!];
+      stretches.push({ from: a.observedAt, to: b.observedAt, rate: Math.max(0, b.balance - a.balance) / (b.observedAt - a.observedAt) });
+    }
+    const last = samples[samples.length - 1]!;
+    stretches.push({ from: last.observedAt, to: now, rate: stretches[stretches.length - 1]!.rate });
+    const buckets = bucketsEndingNow('daily', 4, now, TZ);
+    return {
+      days: Object.fromEntries(
+        buckets.map((bk) => [
+          new Date(bk.start).getUTCDate(),
+          stretches.reduce((sum, s) => sum + s.rate * Math.max(0, Math.min(s.to, bk.end, now) - Math.max(s.from, bk.start)), 0),
+        ]),
+      ) as Record<number, number>,
+      total: stretches.reduce((sum, s) => sum + s.rate * (s.to - s.from), 0),
+    };
+  };
+
+  // Two quiet days of steady yield (1/day), then a 4-minute stretch on the 26th whose
+  // balance ticked 0.01 (an extrapolated 3.6/day), then the user comes back on the 28th.
+  const history = [
+    { observedAt: at(24, 12), balance: 100 },
+    { observedAt: at(26, 12), balance: 102 },
+    { observedAt: at(26, 12, 4), balance: 102.01 },
+  ];
+  const next = { observedAt: at(28, 10), balance: 103.8 }; // really ~0.9/day since the 26th
+  const readAt = at(27, 18);
+  const readAfter = at(28, 11);
+
+  it('the previous logic rewrote closed days and cut the total', () => {
+    const before = legacy(history, readAt);
+    const after = legacy([...history, next], readAfter);
+    // The 26th was already over in the first read and still changed.
+    expect(after.days[26]).not.toBeCloseTo(before.days[26]!, 3);
+    // And the total went down although only time passed.
+    expect(after.total).toBeLessThan(before.total);
+  });
+
+  it('keeps every closed day at the figure already shown, and the total from going down', () => {
+    const base = READ;
+    const before = computePassiveEarnings({ ...base, samples: history, now: readAt });
+    const after = computePassiveEarnings({ ...base, samples: [...history, next], now: readAfter });
+    const closed = (r: typeof before) => Object.fromEntries(r.buckets.map((b) => [new Date(b.start).getUTCDate(), b.earned]));
+    // The 25th and the 26th were over when the first read was made (the 27th was still open).
+    expect(closed(after)[26]).toBeCloseTo(closed(before)[26]!, 7);
+    expect(closed(after)[25]).toBeCloseTo(closed(before)[25]!, 7);
+    expect(after.totalEarned).toBeGreaterThanOrEqual(before.totalEarned);
+  });
+
+  it('does not let a few minutes of balance noise set the pace for the days after', () => {
+    const out = computePassiveEarnings({ ...READ, samples: history, now: readAt });
+    const noisyPace = (0.01 / 4) * 60 * 24; // 3.6 a day if the last stretch were carried
+    const day27 = out.buckets.find((b) => new Date(b.start).getUTCDate() === 27)!; // open: 18 of 24 hours
+    expect(day27.earned).toBeLessThan((noisyPace * 18) / 24 / 2);
+    expect(day27.earned).toBeCloseTo(0.75, 1); // the wallet averages about a unit a day
+  });
+
+  it('is the same on every read of the same data, whatever the server clock', () => {
+    const a = computePassiveEarnings({ ...READ, samples: history, now: readAt });
+    const b = computePassiveEarnings({ ...READ, samples: history, now: readAt });
+    expect(b).toEqual(a);
+    // A read a few minutes later only grows the open day.
+    const later = computePassiveEarnings({ ...READ, samples: history, now: readAt + 10 * 60_000 });
+    for (const bucket of a.buckets.slice(0, -1)) {
+      expect(later.buckets.find((x) => x.start === bucket.start)!.earned).toBe(bucket.earned);
+    }
+    expect(later.totalEarned).toBeGreaterThanOrEqual(a.totalEarned);
+  });
+
+  it('books a stretch causally: earlier days at the known pace, the closing day takes the rest', () => {
+    const stretches = earningStretches([...history, next], [], readAfter);
+    const measured = stretches.filter((s) => s.measured).pop()!;
+    const parts = allocateStretches([measured], TZ);
+    expect(parts.reduce((sum, p) => sum + p.amount, 0)).toBeCloseTo(measured.gain, 9);
+    const closing = parts[parts.length - 1]!;
+    expect(closing.to).toBe(next.observedAt);
+    for (const p of parts.slice(0, -1)) expect(p.amount).toBeCloseTo(measured.priorPace! * (p.to - p.from), 9);
+  });
+
+  it('never books more than the stretch earned, even when the pace was higher', () => {
+    const samples = [
+      { observedAt: at(24, 12), balance: 100 },
+      { observedAt: at(25, 12), balance: 101 }, // 1/day so far
+      { observedAt: at(28, 12), balance: 101.3 }, // only 0.3 over three days
+    ];
+    const buckets = bucketEarnings(
+      bucketsEndingNow('daily', 5, at(28, 12), TZ),
+      allocateStretches(earningStretches(samples, [], at(28, 12)), TZ),
+      samples,
+      at(28, 12),
+    );
+    expect(buckets.every((b) => b.earned >= 0)).toBe(true);
+    expect(buckets.reduce((sum, b) => sum + b.earned, 0)).toBeCloseTo(1.3, 6);
   });
 });

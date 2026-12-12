@@ -1,8 +1,15 @@
 import { isWalletNotReady } from '@pollar/core';
 import { clientEnv } from '@/core-ui/config/clientEnv';
 import { useWalletRecoveryStore } from '@/core-ui/stores/wallet-recovery';
-import { declareSigningIntent } from '@/core-ui/stores/signing-intent';
+import { declareSigningIntent, markSigningPreApproved } from '@/core-ui/stores/signing-intent';
 import { getPollarBinding } from './wallet/adapters/pollar-adapter';
+import {
+  classifySignFailure,
+  nextSignRetryDelay,
+  SESSION_FAILED_CODE,
+  sessionFailureReason,
+  WalletSessionFailedError,
+} from './sessionSignRetry';
 import {
   ensureWalletAddress,
   isDeviceNotEnrolled,
@@ -71,6 +78,33 @@ export function clearWalletSession(): void {
   window.localStorage.removeItem(STORAGE_KEY);
 }
 
+/**
+ * Tells the API to revoke the stored session token (server-side logout).
+ *
+ * Call it on a real, user-initiated sign-out BEFORE the token is cleared. It is
+ * deliberately not part of `clearWalletSession`, which also runs on a 401/403
+ * retry and when the wallet changes. Reads the raw stored token, even one inside
+ * the early-renew margin. Fire-and-forget: never throws and never waits, so a slow
+ * or unreachable API cannot hold up the logout (`keepalive` lets the request
+ * survive the redirect to /login).
+ */
+export function revokeWalletSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const token = (JSON.parse(raw) as Partial<StoredSession>).token;
+    if (!token) return;
+    void fetch(`${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Logging out must never fail because of this.
+  }
+}
+
 /** Fired once a login stored a new token, so reads made without one can refetch. */
 export const WALLET_SESSION_STARTED_EVENT = 'vaquita:wallet-session-started';
 
@@ -101,7 +135,10 @@ async function loginWithWallet(walletAddress: string): Promise<string> {
   // API answers "Authentication required."
   await ensureWalletAddress(client);
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  // Retries made after the provider answered a transient refusal (a wallet that
+  // is still settling). Bounded by `nextSignRetryDelay`; never on a decision.
+  let retries = 0;
+  for (let attempt = 0; ; attempt += 1) {
     // The recovery sheet is open, or this device is known not to be enrolled:
     // a new challenge would only stack another "Confirm this operation" over
     // it, and the signature would be refused again. Retried once recovery ends.
@@ -122,6 +159,9 @@ async function loginWithWallet(walletAddress: string): Promise<string> {
 
     // Tells the confirmation sheet what this signature is for.
     declareSigningIntent(transaction, 'session');
+    // The user confirmed this very sign-in a moment ago: asking again after a
+    // transient refusal would be the same question twice.
+    if (retries > 0) markSigningPreApproved(transaction);
     let outcome: Awaited<ReturnType<typeof client.signTx>>;
     try {
       outcome = await withSignTimeout(client.signTx(transaction));
@@ -150,24 +190,35 @@ async function loginWithWallet(walletAddress: string): Promise<string> {
       return token;
     }
 
-    if (attempt === 0 && isWalletNotReady(outcome)) {
-      await waitForWalletReady(client);
-      continue;
-    }
+    const kind = classifySignFailure(outcome);
 
     // A first account has no recovery method yet. Signing is refused on purpose
     // and the recovery screen is the next step, not a failed vaquitag.
-    if (isWalletRecoveryRequired(outcome)) throw new WalletRecoveryRequiredError();
+    if (kind === 'recovery-required') throw new WalletRecoveryRequiredError();
 
-    if (isDeviceNotEnrolled(outcome)) {
+    if (kind === 'device-not-enrolled') {
       useWalletRecoveryStore.getState().markDeviceNotEnrolled();
       throw new WalletRecoveryRequiredError(DEVICE_NOT_ENROLLED_MESSAGE);
     }
 
-    throw new Error(('details' in outcome && outcome.details) || 'The wallet did not sign the authentication challenge');
-  }
+    // The wallet is not ready or the provider answered a conflict while it
+    // settles: wait for the account to be ready, or just a moment, and ask again.
+    if (isWalletNotReady(outcome) && attempt === 0) {
+      await waitForWalletReady(client);
+      continue;
+    }
+    const delay = nextSignRetryDelay(kind, retries);
+    if (delay !== null) {
+      retries += 1;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      continue;
+    }
 
-  throw new Error('The wallet did not sign the authentication challenge');
+    // Out of retries or not retryable: what reaches the screen is a reason,
+    // never the provider's own text (that stays in the console).
+    console.warn('[walletSession] the wallet did not sign the session challenge', outcome);
+    throw new WalletSessionFailedError(sessionFailureReason(kind));
+  }
 }
 
 // Single-flight: concurrent mutations while logged out trigger ONE challenge
@@ -235,10 +286,14 @@ export async function authFetch(url: string, init: RequestInit, walletAddress: s
     const serverMessage = typeof body.message === 'string' ? body.message : 'Authentication required.';
     const message =
       loginError instanceof WalletNotReadyError ? loginError.message : `${serverMessage} — ${loginError.message}`;
-    return new Response(JSON.stringify({ ...body, message }), {
-      status: response.status,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return new Response(
+      JSON.stringify({
+        ...body,
+        message,
+        ...(loginError instanceof WalletSessionFailedError ? { code: SESSION_FAILED_CODE, reason: loginError.reason } : {}),
+      }),
+      { status: response.status, headers: { 'Content-Type': 'application/json' } },
+    );
   }
   if (token && (response.status === 401 || response.status === 403)) {
     clearWalletSession();

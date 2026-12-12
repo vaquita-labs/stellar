@@ -13,7 +13,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLogout } from '../../../hooks';
-import { openWalletRecovery } from '../../../stores';
+import { openWalletRecovery, useDialogClaim } from '../../../stores';
 import { AppModal, useModalPresence } from '../../molecules/AppModal';
 import { Notice } from '../../molecules/Notice';
 import { PressableButton } from '../../molecules/PressableButton';
@@ -57,7 +57,10 @@ export function CustodyMigrationGate() {
   const [risksAccepted, setRisksAccepted] = useState(false);
 
   const state = custodyMigration?.required ? custodyMigration : null;
-  const open = !!state && !later && !moved;
+  const wantsOpen = !!state && !later && !moved;
+  // First in line: every other self-opening dialog waits for this one.
+  const mine = useDialogClaim('custody', wantsOpen);
+  const open = wantsOpen && mine;
   // Kept mounted through the exit animation; the recovery screen waits for it
   // (see below) so one sheet does not open on top of another one still leaving.
   const present = useModalPresence(open);

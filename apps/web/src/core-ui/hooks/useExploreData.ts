@@ -1,4 +1,5 @@
 import { resolveAvatarConfig, type AvatarConfig } from '@vaquita/avatar';
+import { authFetch } from '@/networks/stellar/walletSession';
 import { clientEnv } from '@/core-ui/config/clientEnv';
 import { useConfigStore } from '@/core-ui/stores';
 import { useInfiniteQuery, keepPreviousData } from '@tanstack/react-query';
@@ -74,7 +75,7 @@ export const useExploreData = ({ seed }: { seed: string }) => {
       url.searchParams.set('limit', String(EXPLORE_PAGE_SIZE));
       url.searchParams.set('offset', String(pageParam));
 
-      const response = await fetch(url);
+      const response = await authFetch(url.toString(), { method: 'GET' }, viewerWallet);
       const data = await response.json();
       const page = data?.data;
 

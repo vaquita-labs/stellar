@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { authFetch } from '@/networks/stellar/walletSession';
 import { clientEnv } from '../config/clientEnv';
 import { LIVE_QUERY_OPTIONS } from '../config/queryFreshness';
 import { useConfigStore } from '../stores';
@@ -14,7 +15,7 @@ export const useDeposits = (_walletAddress?: string) => {
     queryFn: async () => {
       try {
         const url = `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/deposit/network/${network?.networkName}/wallet/${walletAddress}`;
-        const response = await fetch(url);
+        const response = await authFetch(url, { method: 'GET' }, walletAddress!);
 
         // Es plata: un 5xx tiene que fallar, no resolver vacío. `fetch` solo
         // lanza en fallo de red, así que sin este chequeo una respuesta de error

@@ -1,4 +1,5 @@
 import { formatAmount, formatTimeDeposit, getInterestData } from '@/core-ui/helpers';
+import { formatDate } from '@/core-ui/helpers/dates';
 import { formatTokenPrecise } from '@/core-ui/helpers/numbers';
 import { useApyByLockPeriod } from '@/core-ui/hooks';
 import { maskAmount, useConfigStore, useIsHidden } from '@/core-ui/stores';
@@ -21,12 +22,7 @@ const formatRemaining = (ms: number, t: TFunction) => {
   return t('home.depositCard.remainingSecs', '{{secs}}s left', { secs: Math.max(1, secs) });
 };
 
-const formatShortDate = (timestamp: number) =>
-  new Date(timestamp).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+const formatShortDate = (timestamp: number, language: string) => formatDate(timestamp, language);
 
 export const VaquitaDepositCard = ({
   onPress,
@@ -35,7 +31,7 @@ export const VaquitaDepositCard = ({
   onPress?: () => void;
   deposit: DepositResponseDTO;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { network, token } = useConfigStore();
   const hideBalance = useIsHidden();
   const { data: dataApy } = useApyByLockPeriod(deposit.lockPeriod, token?.symbol ?? '');
@@ -121,7 +117,7 @@ export const VaquitaDepositCard = ({
               style={{ width: `${displayProgress * 100}%` }}
             />
           </div>
-          <p className="text-[10px] text-gray-500 mt-1">{t('home.depositCard.unlocks', 'Unlocks {{date}}', { date: formatShortDate(unlockTimestamp) })}</p>
+          <p className="text-[10px] text-gray-500 mt-1">{t('home.depositCard.unlocks', 'Unlocks {{date}}', { date: formatShortDate(unlockTimestamp, i18n.language) })}</p>
         </div>
 
         <div className="mt-1.5 pt-1.5 border-t border-black/10 flex items-center justify-between">

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCalendarDate } from '@/core-ui/helpers/dates';
 import { Checkbox } from '@vaquita/ui';
 import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ const docLink = (href: string) => <a href={href} target="_blank" rel="noopener n
  * one the user actually gave.
  */
 export function LegalAcceptModal({ policyVersion, onAccept }: LegalAcceptModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [agreedDocs, setAgreedDocs] = useState(false);
   const [attested, setAttested] = useState(false);
@@ -131,7 +132,7 @@ export function LegalAcceptModal({ policyVersion, onAccept }: LegalAcceptModalPr
 
       {error && <p className="text-sm font-medium text-red-600">{error}</p>}
 
-      <p className="text-xs text-black/40">{t('auth.legalGate.versionLabel', { version: policyVersion })}</p>
+      <p className="text-xs text-black/40">{t('auth.legalGate.versionLabel', { version: formatCalendarDate(policyVersion, i18n.language) })}</p>
     </AppModal>
   );
 }

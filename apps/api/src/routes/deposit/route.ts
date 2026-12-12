@@ -35,7 +35,8 @@ import {
   verifyDepositTransactionForRow,
   verifyWithdrawTransactionForRow,
 } from '@vaquita/shared';
-import { isValidWalletAddress } from '../../lib/walletAuth';
+import { requireAdminSecret } from '../../lib/adminSecret';
+import { getSessionWallet, isValidWalletAddress, requireSessionWallet, requireWalletSession } from '../../lib/walletAuth';
 import { refreshWalletBalanceAfterEvent } from '../../lib/walletBalanceRefresh';
 
 const TX_HASH_RE = /^[0-9a-f]{64}$/i;
@@ -56,6 +57,10 @@ function poolErrorResponse(res: Response, err: unknown): ReturnType<typeof res.j
 }
 
 const router = Router();
+
+// `requireWalletSession` is typed for a `{ walletAddress }`-only route; these
+// routes also carry `:networkName`, so widen its params type to match.
+const walletSession = requireWalletSession as unknown as RequestHandler<{ networkName: string; walletAddress: string }>;
 
 const asyncHandler = <
   P = any,
@@ -350,7 +355,7 @@ router.post('/reconcile-transaction', asyncHandler(async (req, res) => {
   return sendSuccess(res, outcome, 'success reconciled');
 }));
 
-router.get('/network/:networkName/wallet/:walletAddress', asyncHandler(async (req, res) => {
+router.get('/network/:networkName/wallet/:walletAddress', walletSession, asyncHandler(async (req, res) => {
   const { networkName, walletAddress } = req.params;
   req.log.info({ networkName, walletAddress }, 'GET /deposit/network/:networkName/wallet/:walletAddress');
 
@@ -454,7 +459,7 @@ router.get('/network/:networkName/token/:tokenSymbol/vault/apy', asyncHandler(as
   return sendSuccess(res, await getVaultApy(networkData, tokenNetworkData), '');
 }));
 
-router.get('/network/:networkName/wallet/:walletAddress/complete', asyncHandler(async (req, res) => {
+router.get('/network/:networkName/wallet/:walletAddress/complete', walletSession, asyncHandler(async (req, res) => {
   const { networkName, walletAddress } = req.params;
   req.log.info({ networkName, walletAddress }, 'GET /deposit/.../complete');
 
@@ -475,7 +480,7 @@ router.get('/network/:networkName/wallet/:walletAddress/complete', asyncHandler(
   return sendSuccess(res, response, '');
 }));
 
-router.get('/next-nonce/wallet/:walletAddress', asyncHandler(async (req, res) => {
+router.get('/next-nonce/wallet/:walletAddress', walletSession, asyncHandler(async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /deposit/next-nonce/wallet/:walletAddress');
 
@@ -493,7 +498,7 @@ router.get('/next-nonce/wallet/:walletAddress', asyncHandler(async (req, res) =>
   return sendSuccess(res, data, '');
 }));
 
-router.get('/:id', asyncHandler(async (req, res) => {
+router.get('/:id', requireSessionWallet, asyncHandler<{ id: string }>(async (req, res) => {
   const { id } = req.params;
   req.log.info({ id }, 'GET /deposit/:id');
 
@@ -504,6 +509,13 @@ router.get('/:id', asyncHandler(async (req, res) => {
   if (depositError || !deposit) {
     req.log.error({ err: depositError, id }, 'Deposit not found');
     return sendError(res, 'Deposit not found', depositError, 404);
+  }
+
+  // Deposit ids are sequential, so anyone could walk them. Another wallet's
+  // deposit answers exactly like a missing one.
+  if (deposit.wallet_address !== getSessionWallet(res)) {
+    req.log.warn({ id }, 'Deposit requested by a wallet that does not own it');
+    return sendError(res, 'Deposit not found', null, 404);
   }
 
   const { data: networkData, error: networkError } = await getNetworkById(deposit.network_id);
@@ -529,6 +541,8 @@ router.get('/:id', asyncHandler(async (req, res) => {
 }));
 
 router.get('/admin/network/:networkName/complete', asyncHandler(async (req, res) => {
+  // Every user's deposits: team only, reached through the admin app's proxy.
+  if (!requireAdminSecret(req, res)) return;
   const { networkName } = req.params;
   req.log.info({ networkName }, 'GET /deposit/admin/network/:networkName/complete');
 

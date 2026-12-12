@@ -24,6 +24,8 @@ export const useFollowingWallets = () => {
     queryFn: async () => {
       const data = await getJson<FollowingWalletsResponseDTO>(
         `/follows/wallet/${walletAddress}/following`,
+        undefined,
+        walletAddress,
       );
       return (data?.following ?? []).map((w) => w.toLowerCase());
     },

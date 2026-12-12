@@ -110,7 +110,7 @@ export function TransferReceivedGate() {
           </ul>
         )}
 
-        <p className="text-xs text-black/50">{t('transferReceived.modal.inBalance', 'It is already in your balance.')}</p>
+        <p className="text-xs text-black/50">{t('transferReceived.modal.inBalance', 'It is in your wallet and ready to start earning.')}</p>
       </div>
     </AppModal>
   );

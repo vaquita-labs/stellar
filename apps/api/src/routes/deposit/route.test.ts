@@ -16,12 +16,24 @@ vi.mock('@vaquita/shared', async (importOriginal) => {
     getNextDepositNonce: vi.fn(async () => ({ data: { nonce: '2' }, error: null })),
     createDepositByNames: vi.fn(async () => ({ data: { id: 1 }, error: null })),
     grantDepositCoinsForWallet: vi.fn(async () => 0),
+    getNetworkByName: vi.fn(async () => ({ data: { id: 1, name: 'Stellar' }, error: null })),
+    getCachedDepositsByNetworkIdWalletAddress: vi.fn(async () => ({ data: [], error: null })),
+    dataToDepositResponseDTOTotalDepositsResponseDTO: vi.fn(async () => ({ deposits: [], totals: {} })),
+    getDepositsById: vi.fn(async () => ({
+      data: { id: 7, wallet_address: 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF', network_id: 1, token_id: 1 },
+      error: null,
+    })),
+    getNetworkById: vi.fn(async () => ({ data: { id: 1, name: 'Stellar' }, error: null })),
+    getTokenNetworkByNetworkIdTokenId: vi.fn(async () => ({ data: {}, error: null })),
+    toDepositResponseDTO: vi.fn(async () => ({ id: 7 })),
+    getDepositsByNetworkId: vi.fn(async () => ({ data: [], error: null })),
   };
 });
 
 vi.mock('../../lib/walletBalanceRefresh', () => ({ refreshWalletBalanceAfterEvent: vi.fn() }));
 
 const shared = await import('@vaquita/shared');
+const { issueSessionToken } = await import('../../lib/walletAuth');
 const { default: depositRouter } = await import('./route');
 
 const verifyDeposit = vi.mocked(shared.verifyDepositTransactionForRow);
@@ -156,5 +168,57 @@ describe('POST /deposit', () => {
 
     expect(res.status).toBe(200);
     expect(createDeposit).toHaveBeenCalled();
+  });
+});
+
+describe('GET /deposit/network/:network/wallet/:wallet[/complete] session auth', () => {
+  const OTHER = 'GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ';
+  const get = (path: string, token: string | null) =>
+    fetch(`${base}/deposit/network/Stellar/wallet/${WALLET}${path}`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
+
+  it.each(['', '/complete'])('answers 401 without a token (%s)', async (path) => {
+    expect((await get(path, null)).status).toBe(401);
+    expect(vi.mocked(shared.getCachedDepositsByNetworkIdWalletAddress)).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '/complete'])("answers 403 with another wallet's token (%s)", async (path) => {
+    expect((await get(path, issueSessionToken(OTHER).token)).status).toBe(403);
+    expect(vi.mocked(shared.getCachedDepositsByNetworkIdWalletAddress)).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '/complete'])('answers 200 with the wallet token (%s)', async (path) => {
+    const res = await get(path, issueSessionToken(WALLET).token);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(shared.getCachedDepositsByNetworkIdWalletAddress)).toHaveBeenCalledWith(1, WALLET);
+  });
+});
+
+describe('owner-only deposit reads', () => {
+  const OTHER = 'GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ';
+  const auth = (token: string | null) => (token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
+
+  it('next-nonce needs the wallet session', async () => {
+    const url = `${base}/deposit/next-nonce/wallet/${WALLET}`;
+    expect((await fetch(url)).status).toBe(401);
+    expect((await fetch(url, auth(issueSessionToken(OTHER).token))).status).toBe(403);
+    expect(vi.mocked(shared.getNextDepositNonce)).not.toHaveBeenCalled();
+    expect((await fetch(url, auth(issueSessionToken(WALLET).token))).status).toBe(200);
+  });
+
+  it('GET /deposit/:id: 401 without a token, 404 for a deposit of another wallet, 200 for the owner', async () => {
+    const url = `${base}/deposit/7`;
+    expect((await fetch(url)).status).toBe(401);
+    expect((await fetch(url, auth(issueSessionToken(OTHER).token))).status).toBe(404);
+    expect(vi.mocked(shared.toDepositResponseDTO)).not.toHaveBeenCalled();
+    expect((await fetch(url, auth(issueSessionToken(WALLET).token))).status).toBe(200);
+  });
+
+  it('the all-users admin listing needs the admin secret, not a wallet session', async () => {
+    const url = `${base}/deposit/admin/network/Stellar/complete`;
+    expect((await fetch(url)).status).toBe(403);
+    expect((await fetch(url, auth(issueSessionToken(WALLET).token))).status).toBe(403);
+    expect(vi.mocked(shared.getDepositsByNetworkId)).not.toHaveBeenCalled();
+    const ok = await fetch(url, { headers: { 'x-admin-secret': 'test-admin-secret-0123456789abcdef' } });
+    expect(ok.status).toBe(200);
   });
 });

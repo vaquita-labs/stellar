@@ -3,7 +3,8 @@
 import { ReactNode, useEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { useProfileData } from '@/core-ui/hooks';
-import i18n, { AppLanguage, DEFAULT_LANGUAGE, isSupportedLanguage } from './index';
+import i18n, { AppLanguage, isSupportedLanguage } from './index';
+import { resolveLanguage } from './resolveLanguage';
 
 const STORAGE_KEY = 'vaquita-lang';
 
@@ -55,16 +56,14 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   const { data } = useProfileData();
   const profileLanguage = data?.language;
 
-  // Apply the early fallback (stored → browser) once on mount, so the very
-  // first paint isn't stuck on the default before the profile arrives.
+  // One effect for every source, so the order is always the documented one:
+  // profile, then the stored choice, then the browser, then the default. A
+  // profile saved in a language the app does not ship (e.g. 'it') counts as
+  // absent and the next source answers, instead of the app staying put.
   useEffect(() => {
-    const initial = readStoredLanguage() ?? readBrowserLanguage();
-    if (initial) applyLanguage(initial);
-  }, []);
-
-  // Profile preference is the source of truth once it's available.
-  useEffect(() => {
-    if (isSupportedLanguage(profileLanguage)) applyLanguage(profileLanguage);
+    applyLanguage(
+      resolveLanguage({ profile: profileLanguage, stored: readStoredLanguage(), browser: readBrowserLanguage() }),
+    );
   }, [profileLanguage]);
 
   return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;

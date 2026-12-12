@@ -50,3 +50,4 @@ export * from './usePushNotifications';
 export * from './useNowEverySecond';
 export * from './useDefiEarnings';
 export * from './useRecentActivity';
+export * from './useReceivedTransfers';

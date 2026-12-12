@@ -85,7 +85,7 @@ function ConfirmScreen({ confirmation }: { confirmation: PendingConfirmation | n
         return {
           icon: FiCheckCircle,
           title: t('confirmTx.trust.title', 'Enable an asset in your wallet'),
-          body: t('confirmTx.trust.body', 'Your wallet accepts it once, so it can receive it. It moves no funds.'),
+          body: t('confirmTx.trust.body', 'Your wallet will be able to receive this asset. It happens once and moves no funds.'),
         };
       case 'path_payment_strict_send':
         return {

@@ -27,6 +27,8 @@ export const useDismissSuggestion = () => {
       return postJson<SuggestionDismissResponseDTO>(
         `/follows/wallet/${walletAddress}/suggestions/dismiss`,
         { targetWallet },
+        undefined,
+        walletAddress,
       );
     },
     onMutate: async (targetWallet) => {

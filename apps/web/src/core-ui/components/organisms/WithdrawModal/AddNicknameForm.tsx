@@ -7,6 +7,7 @@ import { FiCheckCircle } from 'react-icons/fi';
 import { truncateMiddle } from '../../../helpers';
 import { nicknameSegment } from '../../../helpers/nickname';
 import { useWalletByUsername } from '../../../hooks';
+import { translateSavedWalletError } from '../../../helpers/apiErrorMessages';
 import { SavedWallet, useCreateSavedWallet } from '../../../hooks/useSavedWallets';
 import { useConfigStore } from '../../../stores';
 import { Notice } from '../../molecules/Notice';
@@ -69,7 +70,7 @@ export function AddNicknameForm({ onCreated }: AddNicknameFormProps) {
       });
       onCreated(wallet);
     } catch (e) {
-      setError((e as Error)?.message ?? t('withdraw.addWallet.error', 'Could not save the wallet'));
+      setError(translateSavedWalletError(t, e));
     }
   };
 

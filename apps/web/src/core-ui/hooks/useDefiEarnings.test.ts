@@ -16,6 +16,10 @@ vi.mock('@/core-ui/stores', () => ({
   useConfigStore: () => h.config,
 }));
 
+vi.mock('@/networks/stellar/walletSession', () => ({
+  authFetch: (url: string, init: RequestInit) => h.fetch(url, init),
+}));
+
 vi.mock('@/core-ui/config/clientEnv', () => ({
   clientEnv: { NEXT_PUBLIC_SERVICES_URL: 'https://services.test' },
 }));

@@ -10,7 +10,7 @@ import {
   Transaction,
   TransactionBuilder,
 } from '@stellar/stellar-sdk';
-import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import type { RequestHandler } from 'express';
 import { prisma } from '@vaquita/db';
 import { resolveNetworkPassphrase, sendError } from '@vaquita/shared';
@@ -234,8 +234,8 @@ export function issueSessionToken(walletAddress: string): { token: string; expir
   return { token: `${JWT_HEADER}.${payload}.${signature}`, expiresAt };
 }
 
-/** Returns the wallet address the token authenticates, or null. */
-export function verifySessionToken(token: string | null | undefined): string | null {
+/** Signature- and expiry-checked claims of a token we minted, or null. */
+function readLiveClaims(token: string | null | undefined): { sub: string; exp: number } | null {
   if (!token) return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
@@ -255,10 +255,92 @@ export function verifySessionToken(token: string | null | undefined): string | n
     };
     if (typeof claims.sub !== 'string' || typeof claims.exp !== 'number') return null;
     if (claims.exp <= Math.floor(Date.now() / 1000)) return null;
-    return claims.sub;
+    return { sub: claims.sub, exp: claims.exp };
   } catch {
     return null;
   }
+}
+
+/** Returns the wallet address the token authenticates, or null. Pure: does not know about logout. */
+export function verifySessionToken(token: string | null | undefined): string | null {
+  return readLiveClaims(token)?.sub ?? null;
+}
+
+// ── Server-side logout (revocation list) ────────────────────────────────────
+//
+// Tokens are stateless, so logout needs a list. Without a schema change we reuse
+// auth_challenge_nonces: a revoked token is a row keyed 'rv:' + a hash of the
+// token (challenge nonce ids are 16 base64url chars and never contain ':', so
+// the keyspaces cannot collide), expiring when the token itself would — the
+// existing prune in redeemNonce then removes it at that moment.
+
+// 'rv:' (3) + 29 chars of the hash = 32, the column width.
+const revocationKey = (token: string): string =>
+  `rv:${createHash('sha256').update(token).digest('base64url').slice(0, 29)}`;
+
+// Per-process cache. A revoked token stays revoked until its exp; "not revoked"
+// is only trusted for a few seconds because the API runs as several PM2
+// instances and a logout on one must reach the others quickly.
+const NOT_REVOKED_TTL_MS = 10_000;
+const REVOCATION_CACHE_MAX = 5_000;
+const revocationCache = new Map<string, { revoked: boolean; until: number }>();
+
+function cacheRevocation(key: string, revoked: boolean, expSeconds: number): void {
+  if (revocationCache.size >= REVOCATION_CACHE_MAX) revocationCache.clear();
+  const until = revoked ? expSeconds * 1000 : Date.now() + NOT_REVOKED_TTL_MS;
+  revocationCache.set(key, { revoked, until });
+}
+
+/** Test hook: forget what this process cached about revocations. */
+export function resetRevocationCache(): void {
+  revocationCache.clear();
+}
+
+/**
+ * Revokes a session token (logout). Only tokens we minted that are still live
+ * are recorded; anything else is a no-op success, so the endpoint reveals nothing.
+ */
+export async function revokeSessionToken(token: string | null | undefined): Promise<void> {
+  const claims = readLiveClaims(token);
+  if (!token || !claims) return;
+  const key = revocationKey(token);
+  try {
+    await prisma.authChallengeNonce.create({
+      data: { nonce: key, walletAddress: claims.sub, expiresAt: new Date(claims.exp * 1000) },
+    });
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err; // already revoked counts as success
+  }
+  cacheRevocation(key, true, claims.exp);
+}
+
+/**
+ * True when `token` was logged out. If the lookup itself fails (DB blip) we log
+ * and treat the token as NOT revoked (fail open): before revocation existed
+ * every valid token was accepted, whereas failing closed would make every
+ * client drop its token and re-prompt a wallet signature during a DB hiccup.
+ */
+export async function isSessionTokenRevoked(token: string | null | undefined): Promise<boolean> {
+  const claims = readLiveClaims(token);
+  if (!token || !claims) return false;
+  const key = revocationKey(token);
+  const cached = revocationCache.get(key);
+  if (cached && cached.until > Date.now()) return cached.revoked;
+  try {
+    const row = await prisma.authChallengeNonce.findUnique({ where: { nonce: key }, select: { nonce: true } });
+    cacheRevocation(key, row !== null, claims.exp);
+    return row !== null;
+  } catch (err) {
+    logger.warn({ err }, 'Could not check session token revocation; treating token as not revoked');
+    return false;
+  }
+}
+
+/** Verified AND not revoked: the wallet the token authenticates, or null. */
+async function resolveSessionWallet(token: string | null): Promise<string | null> {
+  const wallet = verifySessionToken(token);
+  if (!wallet) return null;
+  return (await isSessionTokenRevoked(token)) ? null : wallet;
 }
 
 /**
@@ -268,10 +350,10 @@ export function verifySessionToken(token: string | null | undefined): string | n
  */
 const requireWalletSessionForParam =
   (paramName: 'walletAddress' | 'wallet'): RequestHandler =>
-  (req, res, next) => {
+  async (req, res, next) => {
   const header = req.headers.authorization ?? '';
   const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null;
-  const wallet = verifySessionToken(token);
+  const wallet = await resolveSessionWallet(token);
   const routeWallet = req.params[paramName];
 
   if (wallet && wallet === routeWallet) return next();
@@ -305,10 +387,10 @@ export const requireWalletSession: RequestHandler<{ walletAddress: string }> =
  * named in the URL; with no route param there is no subject to fall back to, so
  * an unauthenticated request has no identity to act on and must be rejected.
  */
-export const requireSessionWallet: RequestHandler = (req, res, next) => {
+export const requireSessionWallet: RequestHandler = async (req, res, next) => {
   const header = req.headers.authorization ?? '';
   const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null;
-  const wallet = verifySessionToken(token);
+  const wallet = await resolveSessionWallet(token);
 
   if (!wallet) {
     sendError(res, 'Authentication required.', null, 401);
@@ -323,9 +405,11 @@ export const requireSessionWallet: RequestHandler = (req, res, next) => {
  * The wallet the request's session token authenticates, or null. Never rejects:
  * for read endpoints that answer everyone but give the owner more.
  */
-export function getOptionalSessionWallet(req: { headers: { authorization?: string | undefined } }): string | null {
+export async function getOptionalSessionWallet(req: {
+  headers: { authorization?: string | undefined };
+}): Promise<string | null> {
   const header = req.headers.authorization ?? '';
-  return verifySessionToken(header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null);
+  return resolveSessionWallet(header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null);
 }
 
 /** Reads the wallet `requireSessionWallet` authenticated for this request. */

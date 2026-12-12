@@ -6,10 +6,23 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { clearLocalSession, resumeQueryCachePersistence } from '@/components/providers/queryCachePersistence';
 import { WALLET_SESSION_STARTED_EVENT } from '@/networks/stellar/walletSession';
-import { ensureWalletAddress } from '@/networks/stellar/walletReady';
+import { ensureWalletAddress, walletReadinessPollMs } from '@/networks/stellar/walletReady';
 import { pollarAdapter, setPollarBinding } from './adapters/pollar-adapter';
 import { usePollarReadyStore } from './pollarReady';
 import { getActiveAdapter, setActiveAdapter } from './registry';
+
+/** `['profile', network, wallet, <name>]` queries whose route requires the wallet session. */
+const SESSION_GATED_PROFILE_QUERIES = new Set([
+  'daily-check',
+  'profile-rewards',
+  'profile-map-objects-available',
+  'follow-counts',
+  'follow-list',
+  'following-wallets',
+  'friends-search',
+  'friends-suggestions',
+  'liked-maps',
+]);
 
 /**
  * Bridges Pollar's React context into the framework-agnostic wallet registry.
@@ -62,6 +75,19 @@ export function PollarBridge() {
     };
   }, [restored, isAuthenticated, walletAddress, getClient, setPollarReady]);
 
+  // The SDK watches a new account for about a minute and then stops, so a slow
+  // creation left every "wallet is being created" notice (and the session
+  // signature that waits for it) stuck for minutes after the account existed on
+  // the network. While the wallet says so, keep reading its state ourselves.
+  const provisioning = wallet?.provisioning;
+  const readinessPollMs = isAuthenticated ? walletReadinessPollMs(provisioning) : null;
+  useEffect(() => {
+    if (readinessPollMs === null) return;
+    const client = getClient();
+    const timer = setInterval(() => void client.refreshWalletState().catch(() => undefined), readinessPollMs);
+    return () => clearInterval(timer);
+  }, [readinessPollMs, getClient]);
+
   // Any sign-out that did not go through `useLogout` (Pollar session expired or
   // ended elsewhere, wallet switched) must leave nothing of the previous user
   // behind either: API token and query cache. Also runs once after the first
@@ -92,8 +118,19 @@ export function PollarBridge() {
   // A login minted the API token after the profile was read without it (that
   // read only carries the public subset): read it again for the private fields.
   useEffect(() => {
-    const refetchProfile = () =>
+    const refetchProfile = () => {
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'profile' && q.queryKey[3] === 'profile-data' });
+      // Private reads that go out with the session token: any that ran before the
+      // login finished came back 401/403, so refetch them now that a token exists.
+      void queryClient.invalidateQueries({
+        predicate: (q) =>
+          q.queryKey[0] === 'deposit' ||
+          q.queryKey[0] === 'notifications' ||
+          q.queryKey[0] === 'defi-earnings' ||
+          q.queryKey[0] === 'explore' ||
+          (q.queryKey[0] === 'profile' && SESSION_GATED_PROFILE_QUERIES.has(String(q.queryKey[3]))),
+      });
+    };
     window.addEventListener(WALLET_SESSION_STARTED_EVENT, refetchProfile);
     return () => window.removeEventListener(WALLET_SESSION_STARTED_EVENT, refetchProfile);
   }, [queryClient]);

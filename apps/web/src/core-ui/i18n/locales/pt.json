@@ -150,9 +150,55 @@
     "login": {
       "logoAlt": "Logo da Vaquita",
       "viewIntroAgain": "Ver a introdução de novo",
-      "signIn": "Entrar",
-      "welcomeSubtitle": "Cadastre-se para começar a economizar com segurança",
+      "signIn": "Entre ou cadastre-se",
+      "welcomeSubtitle": "Entre ou cadastre-se para começar a economizar com segurança",
       "welcomeTitle": "Bem-vindo",
+      "sheet": {
+        "title": "Entre ou cadastre-se",
+        "walletsTitle": "Escolha sua carteira",
+        "passkeyTitle": "Use uma chave de acesso",
+        "codeTitle": "Confira seu e-mail",
+        "emailLabel": "E-mail",
+        "emailPlaceholder": "seu@email.com",
+        "emailInvalid": "Digite um e-mail válido",
+        "orContinueWith": "ou continue com",
+        "google": "Continuar com Google",
+        "github": "Continuar com GitHub",
+        "wallets": "Usar uma carteira",
+        "passkey": "Usar uma chave de acesso",
+        "passkeyCreate": "Criar uma carteira nova",
+        "passkeyExisting": "Usar uma carteira existente",
+        "codeBody": "Digite o código de 6 dígitos que enviamos para {{email}}",
+        "codeLabel": "Código de 6 dígitos",
+        "codePlaceholder": "Código de 6 dígitos",
+        "codeResent": "Enviamos um código novo para você.",
+        "resend": "Reenviar código",
+        "resendIn": "Reenviar código em {{seconds}} s",
+        "loading": "Preparando tudo",
+        "loadErrorTitle": "Não foi possível carregar as opções de acesso",
+        "loadErrorBody": "Verifique sua conexão e tente novamente.",
+        "busy": {
+          "sending": "Enviando seu código",
+          "verifying": "Conferindo seu código",
+          "opening": "Abrindo a janela de acesso",
+          "connecting": "Conectando sua carteira",
+          "confirmWallet": "Confirme na sua carteira",
+          "passkey": "Aguardando sua chave de acesso",
+          "creatingWallet": "Criando sua carteira",
+          "signingIn": "Entrando na sua conta"
+        },
+        "errors": {
+          "sendFailed": "Não conseguimos enviar o código. Confira seu e-mail e tente novamente.",
+          "resendFailed": "Não conseguimos enviar um código novo. Tente novamente em instantes.",
+          "codeInvalid": "O código não é válido ou já expirou. Confira ou peça um novo.",
+          "verifyFailed": "Não conseguimos conferir o código. Tente novamente em instantes.",
+          "walletNotInstalled": "Essa carteira não está instalada neste dispositivo.",
+          "walletFailed": "Não conseguimos conectar sua carteira. Tente novamente.",
+          "passkeyFailed": "Não conseguimos usar sua chave de acesso. Tente novamente.",
+          "timeout": "Isso demorou demais. Tente novamente.",
+          "generic": "Algo deu errado. Tente novamente."
+        }
+      },
       "legalNotice": "Ao continuar você concorda com nossos <terms>Termos de Serviço</terms> e nossa <privacy>Política de Privacidade</privacy>, e confirma que leu a <risk>Declaração de Riscos</risk>."
     },
     "privacy": {
@@ -170,6 +216,7 @@
         "social": "<b>Dados sociais e de jogo.</b> Quem você segue e quem segue você, curtidas dadas e recebidas no seu mundo 3D, relações de indicação, medalhas, sequências, experiência, recompensas dentro do app, o layout e o inventário do seu mundo e suas notificações.",
         "device": "<b>Dados técnicos e do dispositivo.</b> Quando você se conecta, registramos um identificador de sessão junto com o user agent, a plataforma e o idioma do seu navegador. Se você ativar as notificações push, armazenamos o endpoint push emitido pelo serviço do seu navegador e suas chaves de criptografia.",
         "diagnostics": "<b>Diagnósticos.</b> Coletamos eventos de erro e diagnóstico do aplicativo para detectar e corrigir falhas. Eles podem incluir seu endereço de carteira e detalhes de transações quando fazem parte da falha reportada.",
+        "usage": "<b>Dados de uso e gravações de sessão.</b> Registramos como o app é usado: os cliques, a navegação entre telas e o layout da tela. Usamos isso para encontrar e corrigir erros e para melhorar o app. Tudo o que você digita e todo o texto exibido na tela, incluindo saldos, endereços de carteira e e-mails, é ocultado antes de sair do seu dispositivo, e os QR Codes não são gravados. Quando você está conectado, esses dados são associados ao seu perfil e ao seu endereço de carteira. As gravações são mantidas por um período limitado e depois descartadas.",
         "kyc": "<b>Verificação de identidade.</b> Se você usar uma rampa de entrada ou saída de moeda fiduciária, nosso parceiro coleta as informações de identidade exigidas pelo regulador dele — o que pode incluir seu nome completo, e-mail, CPF ou identificação fiscal, documentos de identidade e dados bancários, de Pix ou de PSE. Isso é coletado pelo parceiro, nos sistemas dele, sob a política de privacidade dele. Nós recebemos o resultado da verificação, não os seus documentos."
       },
       "use": {
@@ -184,10 +231,11 @@
       "share": {
         "heading": "4. Com quem compartilhamos",
         "intro": "Não vendemos suas informações pessoais. Nós as compartilhamos com os seguintes fornecedores, cada um apenas para a finalidade indicada:",
-        "pollar": "<b>Pollar</b> — infraestrutura de login e carteiras. Se você entrar com e-mail ou com uma rede social, a Pollar cria e opera uma carteira em seu nome e guarda as chaves dela. A Pollar também opera nossa rampa de saída para moeda fiduciária e coleta os dados de identidade e bancários descritos acima.",
+        "pollar": "<b>Pollar</b> — infraestrutura de login e carteiras. Se você entrar com e-mail ou com uma rede social, a Pollar cria a sua carteira. Cada transação precisa de duas aprovações, uma do seu dispositivo e outra dos sistemas da Pollar, a menos que você tenha escolhido assinar só com o seu dispositivo. A Pollar também pode ajudar você a recuperar a carteira. Uma carteira criada antes de as carteiras passarem para os dispositivos continua em poder da Pollar até você movê-la. A Pollar também opera nossas rampas de entrada e saída de moeda fiduciária e coleta os dados de identidade e bancários descritos acima.",
         "anclap": "<b>Anclap</b> — rampas de entrada e saída para moedas locais, pelos padrões SEP-24 e SEP-12 da Stellar. A Anclap faz sua própria verificação de identidade em uma janela hospedada por ela.",
         "ably": "<b>Ably</b> — entrega de mensagens em tempo real para atualizações ao vivo e eventos de diagnóstico.",
-        "infra": "<b>Nossa própria infraestrutura.</b> O banco de dados e a analítica de produto rodam em servidores que controlamos.",
+        "infra": "<b>Nossa própria infraestrutura.</b> O banco de dados roda em servidores que controlamos.",
+        "analytics": "<b>PostHog</b> — analítica de produto e gravação de sessões. Recebe os eventos de uso e as gravações de sessão ocultadas descritos acima, em servidores localizados nos Estados Unidos.",
         "observability": "<b>Grafana Cloud</b> — armazenamento de logs e métricas do servidor, usado para monitoramento de disponibilidade e diagnóstico de falhas.",
         "push": "<b>Serviços de push</b> — o provedor de push do seu navegador, como Google ou Apple, entrega as notificações push ao seu dispositivo.",
         "qr": "<b>Geração de QR Code</b> — quando você abre o painel de compartilhamento, o link a ser codificado é enviado a um serviço de imagens de QR de terceiros.",
@@ -202,14 +250,15 @@
       },
       "transfers": {
         "heading": "6. Transferências internacionais",
-        "body": "Atendemos usuários em vários países, e alguns dos nossos fornecedores armazenam dados fora do seu país de residência — em particular, nosso armazenamento de logs e métricas fica nos Estados Unidos. Quando a lei exige, aplicamos as salvaguardas adequadas para essas transferências."
+        "body": "Atendemos usuários em vários países, e alguns dos nossos fornecedores armazenam dados fora do seu país de residência — em particular, nosso armazenamento de logs e métricas e nosso provedor de analítica ficam nos Estados Unidos. Quando a lei exige, aplicamos as salvaguardas adequadas para essas transferências."
       },
       "storage": {
         "heading": "7. Cookies e armazenamento local",
-        "intro": "O app da Vaquita não instala cookies próprios de publicidade ou rastreamento. Ele armazena o seguinte no seu navegador:",
+        "intro": "O app da Vaquita não instala cookies de publicidade. Ele armazena o seguinte no seu navegador:",
         "session": "O token de sessão da sua carteira, que mantém você conectado.",
         "cache": "Um cache dos dados do app carregados recentemente, para que as telas abram instantaneamente.",
         "prefs": "Suas preferências e o estado da interface: idioma, se os saldos estão ocultos e quais avisos você dispensou.",
+        "analytics": "Um identificador da nossa analítica de produto, guardado em um cookie do nosso próprio domínio e no armazenamento local. Ele reconhece suas visitas e, depois que você entra, as associa ao seu perfil.",
         "thirdParty": "Conteúdo de terceiros incorporado, como os tutoriais guiados, pode definir seus próprios cookies, que não controlamos."
       },
       "retention": {
@@ -255,7 +304,7 @@
       },
       "beta": {
         "heading": "2. Software em beta",
-        "body": "O Serviço é software em beta, fornecido \"no estado em que se encontra\" e \"conforme disponibilidade\". Ele pode conter defeitos, pode ser interrompido ou descontinuado a qualquer momento, e recursos podem mudar ou ser removidos sem aviso. Não comprometa recursos que você não possa perder."
+        "body": "O Serviço é software em beta, fornecido \"no estado em que se encontra\" e \"conforme disponibilidade\". Ele pode conter defeitos, pode ser interrompido ou descontinuado a qualquer momento, e recursos podem mudar ou ser removidos sem aviso. Não comprometa recursos que você não pode se dar ao luxo de perder."
       },
       "eligibility": {
         "heading": "3. Elegibilidade e jurisdição",
@@ -268,13 +317,13 @@
         "heading": "4. Sua carteira e a custódia",
         "intro": "Como seus recursos são custodiados depende de como você entrou:",
         "self": "<b>Carteira de autocustódia.</b> Se você conecta sua própria carteira, você detém suas chaves. Nunca temos acesso a elas e não podemos mover, congelar ou recuperar seus recursos.",
-        "managed": "<b>Carteira gerenciada.</b> Se você entra com e-mail ou com uma rede social, nosso parceiro de infraestrutura cria e opera uma carteira para você, guarda as chaves e assina transações conforme suas instruções. Nós também não detemos essas chaves, mas você está confiando nesse parceiro em vez de na sua própria custódia de chaves.",
+        "managed": "<b>Carteira criada para você.</b> Se você entra com e-mail ou com uma rede social, nosso parceiro de infraestrutura cria uma carteira para você. Cada transação precisa de duas aprovações, uma do seu dispositivo e outra do parceiro, a menos que você tenha escolhido assinar só com o seu dispositivo. Uma carteira criada antes de as carteiras passarem para os dispositivos continua em poder do parceiro até você movê-la. Nós nunca detemos suas chaves, mas você depende do seu dispositivo e desse parceiro, e não apenas da sua própria custódia de chaves.",
         "responsibility": "Você é responsável por manter seguras suas credenciais de acesso, seu método de recuperação e seu dispositivo. Transações on-chain são irreversíveis: não podemos revertê-las, cancelá-las ou reembolsá-las, e recursos enviados a um endereço errado não podem ser recuperados."
       },
       "deposits": {
         "heading": "5. Depósitos, prazos de bloqueio e recompensas",
-        "lock": "Ao depositar, você escolhe um prazo de bloqueio. Seu principal é devolvido quando você saca.",
-        "early": "Se você sacar antes do fim do seu prazo de bloqueio, perde os juros gerados por aquele depósito. Os juros perdidos vão para o fundo de recompensas, descontada uma taxa do protocolo.",
+        "lock": "Ao depositar, você escolhe entre a poupança flexível, que não tem prazo de bloqueio, ou um prazo fixo com prazo de bloqueio. Seu principal é devolvido quando você saca.",
+        "early": "Se você sacar um depósito de prazo fixo antes do fim do prazo de bloqueio, perde os juros gerados por aquele depósito. Os juros perdidos vão para o fundo de recompensas, descontada uma taxa do protocolo. A poupança flexível não tem penalidade.",
         "onTime": "Se você mantiver até o vencimento, recebe seu principal, o rendimento gerado e uma parcela proporcional do fundo de recompensas.",
         "variable": "Os rendimentos são variáveis, são gerados por protocolos de terceiros e nunca são garantidos. Qualquer taxa exibida no app é uma estimativa; o valor final é determinado no momento do saque.",
         "noInsurance": "Depósitos na Vaquita não são depósitos bancários. Não são segurados nem garantidos pelo FDIC, pelo FGC, por qualquer sistema de garantia de depósitos ou por qualquer seguradora pública ou privada. Você pode perder parte ou a totalidade dos seus recursos.",
@@ -333,7 +382,7 @@
       "intro": "Esta declaração descreve os principais riscos de usar a Vaquita. Ela faz parte dos Termos de Serviço. Leia antes de depositar.",
       "beta": {
         "heading": "1. Software em beta",
-        "body": "A Vaquita está em beta. O app e os contratos por trás dele são novos, ainda estão em desenvolvimento e podem conter defeitos. Recursos podem mudar ou parar de funcionar sem aviso. Comece com valores que você possa perder."
+        "body": "A Vaquita está em beta. O app e os contratos por trás dele são novos, ainda estão em desenvolvimento e podem conter defeitos. Recursos podem mudar ou parar de funcionar sem aviso. Comece com valores que você pode se dar ao luxo de perder."
       },
       "smartContract": {
         "heading": "2. Risco de contratos inteligentes",
@@ -353,7 +402,7 @@
       },
       "lock": {
         "heading": "6. Prazos de bloqueio e saque antecipado",
-        "body": "Ao depositar, você se compromete com um prazo de bloqueio. Se sacar antes do fim, perde os juros gerados por aquele depósito; eles são redistribuídos aos usuários que mantiveram até o vencimento, descontada uma taxa do protocolo. Seu principal é devolvido, mas nesse meio-tempo seus recursos ficam ilíquidos e não existe mercado secundário para uma posição bloqueada."
+        "body": "O prazo de bloqueio vale apenas para depósitos de prazo fixo. Ao fazer um, você se compromete com o prazo de bloqueio dele. Se sacar antes do fim, perde os juros gerados por aquele depósito; eles são redistribuídos aos usuários que mantiveram até o vencimento, descontada uma taxa do protocolo. Seu principal é devolvido, mas nesse meio-tempo seus recursos ficam ilíquidos e não existe mercado secundário para uma posição bloqueada. A poupança flexível não tem prazo de bloqueio nem penalidade: você pode sacar a qualquer momento."
       },
       "stablecoin": {
         "heading": "7. Risco da stablecoin",
@@ -365,7 +414,7 @@
       },
       "custody": {
         "heading": "9. Risco de carteira e de chaves",
-        "body": "Se você usa uma carteira de autocustódia, perder suas chaves ou sua frase de recuperação significa perder seus recursos permanentemente — ninguém pode restaurá-los. Se você usa uma carteira gerenciada, depende de o nosso parceiro de infraestrutura continuar disponível e seguro. Transações on-chain não podem ser revertidas, e recursos enviados a um endereço errado não podem ser recuperados."
+        "body": "Se você usa uma carteira de autocustódia, ou escolheu assinar só com o seu dispositivo, perder suas chaves, seu dispositivo ou seu método de recuperação significa perder seus recursos permanentemente: ninguém pode restaurá-los. Se você usa uma carteira criada para você com e-mail ou com uma rede social, depende do seu dispositivo e de o nosso parceiro de infraestrutura continuar disponível e seguro. Transações on-chain não podem ser revertidas, e recursos enviados a um endereço errado não podem ser recuperados."
       },
       "regulatory": {
         "heading": "10. Risco regulatório e tributário",
@@ -542,7 +591,7 @@
     "processingShort": "Processando",
     "receive": {
       "title": "Depósito",
-      "subtitle": "Envie USDC na Stellar para este endereço. Aparecerá no seu saldo, pronto para investir.",
+      "subtitle": "Envie USDC na Stellar para este endereço. Aparecerá na sua carteira, pronto para investir.",
       "addressLabel": "Seu endereço",
       "copy": "Copiar",
       "copyAria": "Copiar endereço",
@@ -1300,7 +1349,12 @@
       "savedToast": "Vaquitag salvo",
       "subtitle": "Este é o seu vaquitag: o nome que os outros poupadores veem e o código que você compartilha para convidar. Você pode alterá-lo depois no seu perfil.",
       "title": "Escolha seu vaquitag",
-      "walletPreparing": "Sua carteira ainda está sendo criada. Você já pode escolher o vaquitag; salvamos assim que a conta estiver pronta."
+      "walletPreparing": "Sua carteira ainda está sendo criada. Você já pode escolher o vaquitag; salvamos assim que a conta estiver pronta.",
+      "holdRecovery": "Seu vaquitag ainda não foi salvo. Proteja primeiro sua carteira e salvamos em seguida.",
+      "saveDeclined": "Seu vaquitag ainda não foi salvo porque o login não foi confirmado. Tente de novo e confirme.",
+      "saveUnavailable": "Ainda não conseguimos salvar seu vaquitag porque sua carteira não está pronta. Nada foi perdido. Tente de novo em instantes.",
+      "protectWallet": "Proteger sua carteira",
+      "tryAgain": "Tentar de novo"
     }
   },
   "privacy": {
@@ -1441,7 +1495,18 @@
       "testingOnly": "Apenas testes",
       "title": "Editar perfil",
       "tutorialCompleted": "Tutorial concluído",
-      "tutorialCompletedDesc": "Marque o tutorial do app como concluído."
+      "tutorialCompletedDesc": "Marque o tutorial do app como concluído.",
+      "errors": {
+        "nickname_required": "Digite um vaquitag.",
+        "nickname_invalid_format": "O vaquitag deve ter de 3 a 15 caracteres: apenas letras minúsculas e números.",
+        "nickname_not_allowed": "Esse vaquitag não é permitido.",
+        "nickname_taken": "Esse vaquitag já está em uso. Escolha outro.",
+        "email_required": "Digite um e-mail.",
+        "email_too_long": "O e-mail é muito longo (máx. 100 caracteres).",
+        "invalid_email": "Digite um e-mail válido.",
+        "email_taken": "Esse e-mail já está cadastrado em outra conta.",
+        "generic": "Não foi possível salvar este campo. Tente novamente."
+      }
     },
     "notifications": {
       "items": {
@@ -1891,7 +1956,7 @@
           "q": "O que são os distintivos mensais?"
         },
         "custody": {
-          "a": "Não. O Vaquita é totalmente não custodial. Seus fundos ficam em contratos inteligentes e só você, com as chaves da sua carteira, pode movimentá-los. Nunca vemos nem tocamos nas suas chaves privadas.",
+          "a": "Não. A Vaquita nunca guarda seu dinheiro nem suas chaves. Seus fundos ficam em contratos inteligentes e só se movem com a sua aprovação. Nunca vemos nem tocamos nas suas chaves privadas.",
           "q": "O Vaquita guarda meu dinheiro?"
         },
         "streak": {
@@ -1907,7 +1972,7 @@
           "q": "O que é o Vaquita?"
         },
         "withdraw": {
-          "a": "Se você escolheu um período de bloqueio flexível (0 dias), sim. Depósitos bloqueados são liberados ao fim do prazo. Sacar antes do prazo não é possível nesta versão.",
+          "a": "Se você escolheu um período de bloqueio flexível (0 dias), sim. Depósitos a prazo são liberados ao fim do prazo. Você também pode sacar um antes, mas abre mão dos juros ganhos até ali, que vão para quem fica até o fim, descontada uma pequena taxa do protocolo. Você sempre recebe de volta tudo o que colocou.",
           "q": "Posso sacar meu dinheiro a qualquer momento?"
         }
       },
@@ -2102,14 +2167,15 @@
       "getAssets": "Receba ativos",
       "network": "Rede",
       "receive": "Receber",
-      "selfCustodyDescription": "A Vaquita nunca guarda suas chaves. As transferências on-chain serão liberadas em breve.",
-      "selfCustodyDescriptionSend": "A Vaquita nunca guarda suas chaves.",
-      "selfCustodyTitle": "Wallet de autocustódia",
+      "selfCustodyDescriptionSend": "A Vaquita nunca guarda suas chaves. Com a sua própria carteira, só você as tem. Com e-mail ou rede social, cada transação é aprovada pelo seu dispositivo e pelo nosso parceiro de carteiras, a menos que você tenha escolhido assinar só com o seu dispositivo.",
+      "selfCustodyTitle": "Sua carteira e suas chaves",
       "send": "Enviar",
       "title": "Carteira",
       "transferAssets": "Transfira ativos",
       "card": "Cartão",
-      "cardSubtitle": "Gaste seus USDC em qualquer lugar"
+      "cardSubtitle": "Gaste seus USDC em qualquer lugar",
+      "cryptoHint": "A ponte de USDC e as ferramentas on-chain aparecem quando você ativa \"{{option}}\" em Preferências.",
+      "cryptoHintCta": "Ir para Preferências"
     },
     "profile": {
       "addFriends": "Adicionar amigos",
@@ -2514,12 +2580,12 @@
     "card": {
       "title": "Peça seu cartão",
       "yourCard": "Seu cartão",
-      "providerCard": "um cartão {{name}}",
+      "vaquitaCard": "Cartão da Vaquita",
       "start": "Começar",
       "continue": "Continuar",
       "unavailable": "Os cartões não estão disponíveis neste app.",
       "unavailableNow": "Os cartões não estão disponíveis agora. Tente mais tarde.",
-      "intro": "Tenha {{card}} recarregado pela sua carteira. Primeiro você verifica sua identidade; leva alguns minutos.",
+      "intro": "Tenha o cartão da Vaquita, recarregado pela sua carteira. Primeiro você verifica sua identidade. Leva alguns minutos.",
       "stepsProgress": "{{done}} de {{total}} etapas concluídas",
       "blocked": {
         "registry-review": "Seus dados estão em análise.",
@@ -2727,11 +2793,28 @@
       "networkHint": "Este endereço precisa ser da rede {{network}}.",
       "paste": "Colar",
       "pasteInvalid": "Isso não parece um endereço válido de {{network}}",
-      "save": "Salvar carteira"
+      "save": "Salvar carteira",
+      "errors": {
+        "label_required": "Digite um nome.",
+        "label_too_long": "O nome é muito longo (máx. 60 caracteres).",
+        "address_required": "Digite um endereço.",
+        "address_too_long": "O endereço é muito longo.",
+        "address_has_spaces": "O endereço não pode ter espaços.",
+        "memo_too_long": "O memo é muito longo (máx. 64 caracteres).",
+        "network_required": "A rede é obrigatória.",
+        "network_unsupported": "Essa rede não é suportada.",
+        "already_saved": "Você já salvou este endereço.",
+        "already_saved_vaquitag": "Você já salvou este endereço como vaquitag {{label}}. Encontre-o na aba Vaquitag.",
+        "already_saved_wallet": "Você já salvou este endereço como \"{{label}}\".",
+        "not_found": "Essa carteira salva não existe mais.",
+        "profile_not_found": "Não encontramos seu perfil. Tente novamente.",
+        "generic": "Não foi possível salvar esta carteira. Tente novamente."
+      }
     },
     "amountLabel": "Valor",
     "available": "Disponível",
     "exceedsBalance": "É mais do que você tem disponível.",
+    "exceedsBalanceWallet": "É mais do que você tem nas suas economias. O dinheiro da sua carteira não pode ser enviado daqui.",
     "confirm": {
       "title": "Confirmar saque"
     },
@@ -2775,11 +2858,13 @@
     "selectAccount": "Selecionar conta",
     "selectUsername": "Selecionar usuário",
     "searchUsername": "Buscar vaquitag",
+    "savedAsUsername": "Salvos como vaquitag",
     "success": {
       "subtitle": "Seu dinheiro está a caminho de {{label}}.",
       "title": "Saque enviado!"
     },
     "blendLeftover": "Na Blend",
+    "inWallet": "{{amount}} na sua carteira, fora das suas economias",
     "withdrawFromBlend": "Retirar da Blend",
     "withdrawing": "Retirando…",
     "blendBorrow": "Quite seu empréstimo da Blend primeiro",
@@ -3022,7 +3107,7 @@
       "single": "{{name}} te enviou",
       "several": "Você recebeu {{count}} pagamentos enquanto estava fora.",
       "total": "Total",
-      "inBalance": "Já está no seu saldo.",
+      "inBalance": "Já está na sua carteira e você pode colocá-lo para render.",
       "viewWallet": "Ver carteira",
       "gotIt": "Entendi"
     }
@@ -3106,6 +3191,11 @@
     "devices": "Dispositivos",
     "devicesHelp": "Todos os dispositivos que podem assinar com esta carteira.",
     "thisDevice": "Este dispositivo",
+    "deviceLabels": {
+      "onboarding": "Dispositivo do cadastro",
+      "email": "Recuperado por e-mail",
+      "passkey": "Recuperado com uma chave de acesso"
+    },
     "aDevice": "Um dispositivo",
     "wantsToJoin": "{{label}} quer entrar nesta carteira",
     "approve": "Aprovar",
@@ -3118,7 +3208,13 @@
     "emailConfirmed": "E-mail confirmado.",
     "deviceAdded": "Dispositivo adicionado.",
     "requestSent": "Solicitação enviada. Aprove em um dispositivo que já tenha esta carteira nos próximos 15 minutos.",
-    "recovered": "Este dispositivo voltou a fazer parte da sua carteira."
+    "recovered": "Este dispositivo voltou a fazer parte da sua carteira.",
+    "errors": {
+      "otpInvalid": "O código não é válido ou já expirou. Peça um novo.",
+      "providerRefused": "O provedor da carteira não conseguiu concluir a solicitação. Tente novamente."
+    },
+    "resend": "Reenviar código",
+    "resendIn": "Reenviar código em {{seconds}}s"
   },
   "cosign": {
     "confirming": "Verificando se chegou à rede…",
@@ -3131,7 +3227,7 @@
     "reject": "Recusar",
     "verifying": "Conferindo neste aparelho…",
     "verified": "Conferido neste aparelho. É exatamente isto que será assinado.",
-    "notVerified": "Este aparelho não conseguiu verificar o pedido, então ele não será aprovado. {{reason}}",
+    "notVerified": "Este aparelho não conseguiu verificar o pedido, então ele não será aprovado.",
     "deviceNotLinked": "Este aparelho ainda não faz parte da sua carteira, então não pode aprovar. Adicione-o a partir de um que já faça, com sua passkey ou seu e-mail.",
     "linkDevice": "Vincular este aparelho",
     "expired": "Este pedido expirou. Comece a operação de novo.",
@@ -3141,12 +3237,12 @@
     "approved": "Aprovado",
     "approvedPending": "Aprovado. Termina de processar em alguns segundos.",
     "rejected": "Recusado. Nada foi assinado.",
-    "failed": "Não foi possível concluir. {{reason}}",
+    "failed": "Não foi possível concluir. Nada foi perdido. Tente de novo.",
     "nothingWaiting": "Nada aguarda sua aprovação",
     "nothingWaitingBody": "O que sua carteira tinha para assinar já está feito.",
     "account": {
       "title": "Prepare sua carteira",
-      "body": "Para receber por aqui, sua carteira precisa de mais um passo de preparação. Acontece uma única vez e não move fundos."
+      "body": "Sua carteira poderá receber dólares digitais. Acontece uma única vez e não move fundos."
     },
     "identity": {
       "title": "Confirme que é você",
@@ -3154,7 +3250,9 @@
     },
     "trust": {
       "title": "Habilite {{asset}} na sua carteira",
-      "body": "Sua carteira aceita {{asset}} uma única vez para poder recebê-lo. Não move fundos."
+      "body": "Sua carteira poderá receber {{asset}}. Acontece uma única vez e não move fundos.",
+      "usdcBody": "Sua carteira poderá receber dólares digitais. Acontece uma única vez e não move fundos.",
+      "arsBody": "Sua carteira poderá receber pesos argentinos do seu banco. Acontece uma única vez e não move fundos."
     },
     "send": {
       "title": "Confirme este envio",
@@ -3196,6 +3294,7 @@
   "dashboard": {
     "apy": "{{apy}}% APY",
     "perDay": "{{amount}} por dia",
+    "inWallet": "+ {{amount}} na sua carteira",
     "periodAria": "Período",
     "period": {
       "daily": "Diário",
@@ -3207,6 +3306,7 @@
       "body": "Seus amigos poupam, seu APY cresce."
     },
     "earnedTotal": "{{amount}} até hoje",
+    "earningsEstimated": "Estimado: não tivemos uma leitura do seu saldo neste período, então o valor é uma estimativa que ainda pode ser ajustada.",
     "earningsFailed": "Não conseguimos ler seus ganhos. Puxe para atualizar.",
     "earningsSoon": "Em breve você verá aqui o que suas economias rendem, dia a dia.",
     "activity": {
@@ -3292,7 +3392,7 @@
     },
     "trust": {
       "title": "Habilite um ativo na sua carteira",
-      "body": "Sua carteira o aceita uma única vez para poder recebê-lo. Não move fundos."
+      "body": "Sua carteira poderá receber este ativo. Acontece uma única vez e não move fundos."
     },
     "swap": {
       "title": "Trocar",

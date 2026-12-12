@@ -1,3 +1,4 @@
+import { authFetch } from '@/networks/stellar/walletSession';
 import { clientEnv } from '@/core-ui/config/clientEnv';
 import { useConfigStore } from '@/core-ui/stores';
 import { MapObjectType, ProfileMapObjectsAvailableResponseDTO } from '@/core-ui/types';
@@ -8,8 +9,10 @@ export const useProfileMapObjectsAvailable = () => {
   return useQuery<ProfileMapObjectsAvailableResponseDTO>({
     queryKey: ['profile', network?.networkName, walletAddress, 'profile-map-objects-available'],
     queryFn: async () => {
-      const response = await fetch(
-        `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/profile/wallet/${walletAddress}/map-objects-available`
+      const response = await authFetch(
+        `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/profile/wallet/${walletAddress}/map-objects-available`,
+        { method: 'GET' },
+        walletAddress!,
       );
       const data = await response.json();
 

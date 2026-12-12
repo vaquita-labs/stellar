@@ -26,6 +26,8 @@ export const useFollowList = (kind: FollowListKind, enabled = true) => {
     queryFn: async () => {
       const data = await getJson<FriendListResponseDTO>(
         `/follows/wallet/${walletAddress}/${kind}/list`,
+        undefined,
+        walletAddress,
       );
       return data?.results ?? [];
     },

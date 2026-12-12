@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PollarTxError, TxPendingError } from '@/networks/stellar/pollarError';
 import { parseVaultError } from '@/networks/stellar/vaultError';
-import { humanizeTxError } from './txError';
+import { humanizeTxError, isTransientTxError } from './txError';
 
 describe('humanizeTxError', () => {
   it('reports a still-confirming transaction without inviting a retry', () => {
@@ -100,5 +100,24 @@ describe('humanizeTxError', () => {
   it('handles an empty or missing error', () => {
     expect(humanizeTxError(null).title).toBe("We couldn't complete the transaction. Please try again in a moment.");
     expect(humanizeTxError(null).raw).toBe('');
+  });
+});
+
+describe('isTransientTxError', () => {
+  it('is true for a request that never came back', () => {
+    expect(isTransientTxError(new TypeError('Failed to fetch'))).toBe(true);
+    expect(isTransientTxError(new Error('NetworkError when attempting to fetch resource.'))).toBe(true);
+    expect(isTransientTxError(new Error('Load failed'))).toBe(true);
+  });
+
+  it('is false for a refusal, a verdict or a transaction still in flight', () => {
+    expect(isTransientTxError(new Error('User declined the signature request in the wallet'))).toBe(false);
+    expect(isTransientTxError(new Error('The network rejected the transaction'))).toBe(false);
+    expect(isTransientTxError(new Error('Failed to fetch [TX_FEE_LIMIT_EXCEEDED]'))).toBe(false);
+    expect(isTransientTxError(new PollarTxError('Failed to fetch', 'TX_CONTRACT_FAILED'))).toBe(false);
+    expect(isTransientTxError(new TxPendingError('HASH'))).toBe(false);
+    expect(isTransientTxError(new Error('Error(Contract, #10) fetch'))).toBe(false);
+    expect(isTransientTxError(new Error('Pollar deposit failed'))).toBe(false);
+    expect(isTransientTxError(undefined)).toBe(false);
   });
 });

@@ -12,6 +12,7 @@ import {
   MAX_ONRAMP_USDC,
   formatFiatExact,
   onrampLimitHit,
+  snapToNearCent,
   truncatedAmountString,
 } from './numbers';
 
@@ -149,5 +150,37 @@ describe('onrampLimitHit', () => {
 
   it('no opina de cotizaciones sin cifras', () => {
     expect(onrampLimitHit(0, 0)).toBeNull();
+  });
+});
+
+describe('snapToNearCent', () => {
+  // QA BUG-037: 0.60 deposited reads back as 0.59999994 and showed "$0.59".
+  it('rounds a vault-rounding shortfall up to the cent', () => {
+    expect(snapToNearCent(0.59999994)).toBe(0.6);
+    expect(snapToNearCent(0.1999999)).toBe(0.2);
+    expect(snapToNearCent(0.59999996)).toBe(0.6);
+  });
+
+  it('never rounds real money up', () => {
+    expect(snapToNearCent(0.595)).toBe(0.595);
+    expect(snapToNearCent(0.5999)).toBe(0.5999);
+    expect(snapToNearCent(0.599998)).toBe(0.599998);
+  });
+
+  it('leaves exact and above-cent values alone', () => {
+    expect(snapToNearCent(0.6)).toBe(0.6);
+    expect(snapToNearCent(0.60000004)).toBe(0.60000004);
+    expect(snapToNearCent(0)).toBe(0);
+    expect(snapToNearCent(1234.5)).toBe(1234.5);
+  });
+
+  it('handles non-finite and negative input without inventing money', () => {
+    expect(snapToNearCent(Number.NaN)).toBeNaN();
+    expect(snapToNearCent(-0.59999994)).toBe(-0.59999994);
+  });
+
+  it('does not touch the floor used for spendable figures', () => {
+    expect(floorAmount(0.59999994, 2)).toBe(0.59);
+    expect(truncatedAmountString(0.59999994)).toBe('0.5999999');
   });
 });

@@ -150,9 +150,55 @@
     "login": {
       "logoAlt": "Logo de Vaquita",
       "viewIntroAgain": "Ver la intro de nuevo",
-      "signIn": "Iniciar sesión",
-      "welcomeSubtitle": "Regístrate para empezar a ahorrar de forma segura",
+      "signIn": "Entra o regístrate",
+      "welcomeSubtitle": "Entra o regístrate para empezar a ahorrar de forma segura",
       "welcomeTitle": "Bienvenido",
+      "sheet": {
+        "title": "Inicia sesión o regístrate",
+        "walletsTitle": "Elige tu billetera",
+        "passkeyTitle": "Usa una llave de acceso",
+        "codeTitle": "Revisa tu correo",
+        "emailLabel": "Correo",
+        "emailPlaceholder": "tu@correo.com",
+        "emailInvalid": "Escribe un correo válido",
+        "orContinueWith": "o continúa con",
+        "google": "Continuar con Google",
+        "github": "Continuar con GitHub",
+        "wallets": "Usar una billetera",
+        "passkey": "Usar una llave de acceso",
+        "passkeyCreate": "Crear una billetera nueva",
+        "passkeyExisting": "Usar una billetera existente",
+        "codeBody": "Ingresa el código de 6 dígitos que enviamos a {{email}}",
+        "codeLabel": "Código de 6 dígitos",
+        "codePlaceholder": "Código de 6 dígitos",
+        "codeResent": "Te enviamos un código nuevo.",
+        "resend": "Reenviar código",
+        "resendIn": "Reenviar código en {{seconds}} s",
+        "loading": "Preparando todo",
+        "loadErrorTitle": "No pudimos cargar las opciones de acceso",
+        "loadErrorBody": "Revisa tu conexión e intenta de nuevo.",
+        "busy": {
+          "sending": "Enviando tu código",
+          "verifying": "Revisando tu código",
+          "opening": "Abriendo la ventana de acceso",
+          "connecting": "Conectando tu billetera",
+          "confirmWallet": "Confirma en tu billetera",
+          "passkey": "Esperando tu llave de acceso",
+          "creatingWallet": "Creando tu billetera",
+          "signingIn": "Entrando a tu cuenta"
+        },
+        "errors": {
+          "sendFailed": "No pudimos enviar el código. Revisa tu correo e intenta de nuevo.",
+          "resendFailed": "No pudimos enviar un código nuevo. Intenta de nuevo en un momento.",
+          "codeInvalid": "El código no es válido o ya venció. Revísalo o pide uno nuevo.",
+          "verifyFailed": "No pudimos revisar el código. Intenta de nuevo en un momento.",
+          "walletNotInstalled": "Esa billetera no está instalada en este dispositivo.",
+          "walletFailed": "No pudimos conectar tu billetera. Intenta de nuevo.",
+          "passkeyFailed": "No pudimos usar tu llave de acceso. Intenta de nuevo.",
+          "timeout": "Esto tardó demasiado. Intenta de nuevo.",
+          "generic": "Algo salió mal. Intenta de nuevo."
+        }
+      },
       "legalNotice": "Al continuar aceptas nuestros <terms>Términos del Servicio</terms> y nuestra <privacy>Política de Privacidad</privacy>, y confirmas que leíste la <risk>Declaración de Riesgos</risk>."
     },
     "privacy": {
@@ -166,10 +212,11 @@
         "heading": "2. Información que recopilamos",
         "intro": "Recopilamos las siguientes categorías de información:",
         "account": "<b>Cuenta y perfil.</b> Su dirección de billetera, y el vaquitag, correo electrónico, avatar, idioma y moneda de visualización, y preferencias de notificación que elija configurar. Su vaquitag y su avatar son públicos: aparecen en su perfil, en la tabla de posiciones y en los enlaces de logros que comparta.",
-        "financial": "<b>Registros de transacciones.</b> Depósitos, retiros, montos, plazos de bloqueo, hashes de transacción, las billeteras de cobro que guardes y las transferencias entre redes, incluida la dirección de la contraparte.",
+        "financial": "<b>Registros de transacciones.</b> Depósitos, retiros, montos, plazos de bloqueo, hashes de transacción, las billeteras de cobro que guarde y las transferencias entre redes, incluida la dirección de la contraparte.",
         "social": "<b>Datos sociales y de juego.</b> A quién sigue y quién lo sigue, los «me gusta» dados y recibidos en su mundo 3D, las relaciones de referidos, insignias, rachas, experiencia, recompensas dentro de la app, la disposición e inventario de su mundo, y sus notificaciones.",
         "device": "<b>Datos técnicos y del dispositivo.</b> Cuando usted se conecta, registramos un identificador de sesión junto con el user agent, la plataforma y el idioma de su navegador. Si activa las notificaciones push, guardamos el endpoint push que emite el servicio de su navegador y sus claves de cifrado.",
         "diagnostics": "<b>Diagnósticos.</b> Recopilamos eventos de error y diagnóstico de la aplicación para detectar y corregir fallas. Pueden incluir su dirección de billetera y detalles de transacciones cuando forman parte de la falla que se reporta.",
+        "usage": "<b>Datos de uso y grabaciones de sesión.</b> Registramos cómo se usa la app: los clics, la navegación entre pantallas y la disposición de la pantalla. Lo usamos para encontrar y corregir errores y para mejorar la app. Todo lo que usted escribe y todo el texto que aparece en pantalla, incluidos los saldos, las direcciones de billetera y los correos electrónicos, se oculta antes de salir de su dispositivo, y los códigos QR no se graban. Cuando usted ha iniciado sesión, estos datos se asocian a su perfil y a su dirección de billetera. Las grabaciones se conservan por un período limitado y luego se descartan.",
         "kyc": "<b>Verificación de identidad.</b> Si usted usa una rampa de entrada o salida de dinero fiat, nuestro socio recopila la información de identidad que le exige su regulador — que puede incluir su nombre completo, correo electrónico, identificación fiscal, documentos de identidad y datos bancarios, de Pix o de PSE. Eso lo recopila el socio, en sus sistemas, bajo su política de privacidad. Nosotros recibimos el estado resultante, no sus documentos."
       },
       "use": {
@@ -177,17 +224,18 @@
         "operate": "Para operar la app: mostrar sus saldos, posiciones, progreso de ahorro, mundo y recompensas.",
         "transactions": "Para preparar, enviar y hacer seguimiento de sus transacciones on-chain, y conciliarlas contra la blockchain.",
         "rewards": "Para calcular tablas de posiciones, rachas, insignias y recompensas por referidos, y para autorizar la emisión de insignias.",
-        "comms": "Para enviarte las notificaciones dentro de la app y push que hayas activado.",
+        "comms": "Para enviarle las notificaciones dentro de la app y push que haya activado.",
         "abuse": "Para detectar, investigar y prevenir fraudes, abusos e incidentes de seguridad.",
         "legal": "Para cumplir nuestras obligaciones legales y regulatorias, y para hacer cumplir nuestros Términos del Servicio."
       },
       "share": {
         "heading": "4. Con quién la compartimos",
         "intro": "No vendemos su información personal. La compartimos con los siguientes proveedores, cada uno únicamente para la finalidad indicada:",
-        "pollar": "<b>Pollar</b> — infraestructura de inicio de sesión y billeteras. Si usted inicia sesión con correo electrónico o con una red social, Pollar crea y opera una billetera en su nombre y custodia sus claves. Pollar también opera nuestra rampa de salida a dinero fiat y recopila los datos de identidad y bancarios descritos arriba.",
+        "pollar": "<b>Pollar</b> — infraestructura de inicio de sesión y billeteras. Si usted inicia sesión con correo electrónico o con una red social, Pollar crea su billetera. Cada transacción necesita dos aprobaciones, una de su dispositivo y otra de los sistemas de Pollar, salvo que usted haya elegido firmar solo con su dispositivo. Pollar también puede ayudarle a recuperar la billetera. Una billetera creada antes de que las billeteras pasaran a los dispositivos sigue en poder de Pollar hasta que usted la mueva. Pollar también opera nuestras rampas de entrada y salida de dinero fiat y recopila los datos de identidad y bancarios descritos arriba.",
         "anclap": "<b>Anclap</b> — rampas de entrada y salida a monedas locales, mediante los estándares SEP-24 y SEP-12 de Stellar. Anclap realiza su propia verificación de identidad en una ventana alojada por ellos.",
         "ably": "<b>Ably</b> — entrega de mensajes en tiempo real para actualizaciones en vivo y eventos de diagnóstico.",
-        "infra": "<b>Nuestra propia infraestructura.</b> La base de datos y la analítica de producto corren en servidores que controlamos.",
+        "infra": "<b>Nuestra propia infraestructura.</b> La base de datos corre en servidores que controlamos.",
+        "analytics": "<b>PostHog</b> — analítica de producto y grabación de sesiones. Recibe los eventos de uso y las grabaciones de sesión ocultadas descritas arriba, en servidores ubicados en los Estados Unidos.",
         "observability": "<b>Grafana Cloud</b> — almacenamiento de logs y métricas del servidor, usado para monitoreo de disponibilidad y diagnóstico de fallas.",
         "push": "<b>Servicios push</b> — el proveedor push de su navegador, como Google o Apple, entrega las notificaciones push a su dispositivo.",
         "qr": "<b>Generación de códigos QR</b> — cuando usted abre el panel de compartir, el enlace que se codifica se envía a un servicio de imágenes QR de terceros.",
@@ -202,14 +250,15 @@
       },
       "transfers": {
         "heading": "6. Transferencias internacionales",
-        "body": "Atendemos usuarios en varios países, y algunos de nuestros proveedores almacenan datos fuera de su país de residencia — en particular, nuestro almacenamiento de logs y métricas está ubicado en los Estados Unidos. Cuando la ley lo exige, aplicamos las garantías adecuadas para esas transferencias."
+        "body": "Atendemos usuarios en varios países, y algunos de nuestros proveedores almacenan datos fuera de su país de residencia — en particular, nuestro almacenamiento de logs y métricas y nuestro proveedor de analítica están ubicados en los Estados Unidos. Cuando la ley lo exige, aplicamos las garantías adecuadas para esas transferencias."
       },
       "storage": {
         "heading": "7. Cookies y almacenamiento local",
-        "intro": "La app de Vaquita no instala cookies propias de publicidad ni de rastreo. Sí guarda lo siguiente en su navegador:",
+        "intro": "La app de Vaquita no instala cookies de publicidad. Sí guarda lo siguiente en su navegador:",
         "session": "El token de sesión de su billetera, que mantiene su sesión iniciada.",
         "cache": "Una caché de los datos de la app cargados recientemente, para que las pantallas abran al instante.",
         "prefs": "Sus preferencias y el estado de la interfaz: idioma, si los saldos están ocultos y qué avisos descartó.",
+        "analytics": "Un identificador de nuestra analítica de producto, guardado en una cookie de nuestro propio dominio y en el almacenamiento local. Reconoce sus visitas y, una vez que usted inicia sesión, las asocia a su perfil.",
         "thirdParty": "El contenido de terceros incrustado, como los tutoriales guiados, puede instalar sus propias cookies, que no controlamos."
       },
       "retention": {
@@ -223,7 +272,7 @@
         "correct": "Que se corrija la información inexacta.",
         "delete": "Pedirnos que eliminemos los datos de su perfil.",
         "portability": "Recibir sus datos en un formato portable.",
-        "object": "Oponerte a determinados tratamientos, o pedirnos que los limitemos.",
+        "object": "Oponerse a determinados tratamientos, o pedirnos que los limitemos.",
         "complain": "Presentar un reclamo ante su autoridad local de protección de datos.",
         "exercise": "Para ejercer cualquiera de estos derechos, escriba a <a>privacy@vaquita.fi</a> desde el correo de su perfil, o contáctenos indicando la dirección de billetera correspondiente. Responderemos dentro del plazo que exija su legislación local.",
         "limits": "Hay dos límites que se aplican siempre. No podemos borrar nada registrado en la blockchain. Y cuando un socio recopiló sus documentos de identidad directamente para cumplir sus propias obligaciones regulatorias, usted tendrá que ejercer sus derechos ante ese socio.",
@@ -255,7 +304,7 @@
       },
       "beta": {
         "heading": "2. Software en beta",
-        "body": "El Servicio es software en beta, provisto «tal cual» y «según disponibilidad». Puede contener defectos, puede interrumpirse o discontinuarse en cualquier momento, y las funciones pueden cambiar o eliminarse sin aviso. No comprometas fondos que no puedas permitirte perder."
+        "body": "El Servicio es software en beta, provisto «tal cual» y «según disponibilidad». Puede contener defectos, puede interrumpirse o discontinuarse en cualquier momento, y las funciones pueden cambiar o eliminarse sin aviso. No comprometa fondos que no pueda permitirse perder."
       },
       "eligibility": {
         "heading": "3. Elegibilidad y jurisdicción",
@@ -268,13 +317,13 @@
         "heading": "4. Su billetera y la custodia",
         "intro": "Cómo se custodian sus fondos depende de cómo inició sesión:",
         "self": "<b>Billetera de autocustodia.</b> Si usted conecta su propia billetera, las claves son suyas. Nosotros nunca accedemos a ellas y no podemos mover, congelar ni recuperar sus fondos.",
-        "managed": "<b>Billetera administrada.</b> Si usted inicia sesión con correo electrónico o con una red social, nuestro socio de infraestructura crea y opera una billetera para usted, custodia las claves y firma transacciones siguiendo sus instrucciones. Nosotros tampoco tenemos esas claves, pero usted está confiando en ese socio en lugar de en su propia custodia de claves.",
+        "managed": "<b>Billetera creada para usted.</b> Si usted inicia sesión con correo electrónico o con una red social, nuestro socio de infraestructura crea una billetera para usted. Cada transacción necesita dos aprobaciones, una de su dispositivo y otra del socio, salvo que usted haya elegido firmar solo con su dispositivo. Una billetera creada antes de que las billeteras pasaran a los dispositivos sigue en poder del socio hasta que usted la mueva. Nosotros nunca tenemos sus claves, pero usted depende de su dispositivo y de ese socio, y no solo de su propia custodia de claves.",
         "responsibility": "Usted es responsable de mantener seguros sus credenciales de acceso, su método de recuperación y su dispositivo. Las transacciones on-chain son irreversibles: no podemos revertirlas, cancelarlas ni reembolsarlas, y los fondos enviados a una dirección equivocada no se pueden recuperar."
       },
       "deposits": {
         "heading": "5. Depósitos, plazos de bloqueo y recompensas",
-        "lock": "Al depositar, usted elige un plazo de bloqueo. Su capital se devuelve cuando retira.",
-        "early": "Si retira antes de que termine su plazo de bloqueo, pierde el interés generado por ese depósito. El interés perdido va al fondo de recompensas, menos una comisión del protocolo.",
+        "lock": "Al depositar, usted elige entre el ahorro flexible, que no tiene plazo de bloqueo, o un plazo fijo con plazo de bloqueo. Su capital se devuelve cuando retira.",
+        "early": "Si retira un depósito a plazo fijo antes de que termine su plazo de bloqueo, pierde el interés generado por ese depósito. El interés perdido va al fondo de recompensas, menos una comisión del protocolo. El ahorro flexible no tiene penalización.",
         "onTime": "Si mantiene hasta el vencimiento, recibe su capital, el rendimiento generado y una parte proporcional del fondo de recompensas.",
         "variable": "Los rendimientos son variables, los generan protocolos de terceros y nunca están garantizados. Cualquier tasa que se muestre en la app es una estimación; el monto final se determina al momento del retiro.",
         "noInsurance": "Los depósitos en Vaquita no son depósitos bancarios. No están asegurados ni garantizados por la FDIC, por ningún sistema de garantía de depósitos, ni por ninguna aseguradora pública o privada. Usted puede perder parte o la totalidad de sus fondos.",
@@ -288,14 +337,14 @@
       },
       "risks": {
         "heading": "7. Riesgos",
-        "body": "Los activos digitales y los protocolos de contratos inteligentes conllevan riesgos significativos, incluida la pérdida total de los fondos. Antes de depositar, lee la <a>Declaración de Riesgos</a>, que forma parte de estos Términos."
+        "body": "Los activos digitales y los protocolos de contratos inteligentes conllevan riesgos significativos, incluida la pérdida total de los fondos. Antes de depositar, lea la <a>Declaración de Riesgos</a>, que forma parte de estos Términos."
       },
       "acceptableUse": {
         "heading": "8. Uso aceptable",
         "intro": "Usted se compromete a no:",
         "unlawful": "Usar el Servicio para nada ilícito, incluidos el lavado de dinero, la financiación del terrorismo o la elusión de sanciones.",
         "disrupt": "Atacar, interrumpir, sobrecargar o intentar obtener acceso no autorizado al Servicio o a su infraestructura.",
-        "impersonate": "Hacerte pasar por otra persona, ni manipular tablas de posiciones, referidos o recompensas mediante cuentas falsas o automatizadas."
+        "impersonate": "Hacerse pasar por otra persona, ni manipular tablas de posiciones, referidos o recompensas mediante cuentas falsas o automatizadas."
       },
       "ip": {
         "heading": "9. Propiedad intelectual",
@@ -325,12 +374,12 @@
       },
       "contact": {
         "heading": "15. Contacto",
-        "body": "¿Consultas sobre estos Términos? Escriba a <a>hello@vaquita.fi</a>."
+        "body": "¿Tiene consultas sobre estos Términos? Escriba a <a>hello@vaquita.fi</a>."
       }
     },
     "risk": {
       "title": "Declaración de Riesgos",
-      "intro": "Esta declaración describe los principales riesgos de usar Vaquita. Forma parte de los Términos del Servicio. Leela antes de depositar.",
+      "intro": "Esta declaración describe los principales riesgos de usar Vaquita. Forma parte de los Términos del Servicio. Léala antes de depositar.",
       "beta": {
         "heading": "1. Software en beta",
         "body": "Vaquita está en beta. La app y los contratos que la respaldan son nuevos, siguen en desarrollo y pueden contener defectos. Las funciones pueden cambiar o dejar de funcionar sin aviso. Empiece con montos que pueda permitirse perder."
@@ -353,7 +402,7 @@
       },
       "lock": {
         "heading": "6. Plazos de bloqueo y retiro anticipado",
-        "body": "Al depositar, usted se compromete a un plazo de bloqueo. Si retira antes de que termine, pierde el interés generado por ese depósito; se redistribuye entre los usuarios que mantuvieron hasta el vencimiento, menos una comisión del protocolo. Su capital se devuelve, pero mientras tanto sus fondos son ilíquidos y no existe un mercado secundario para una posición bloqueada."
+        "body": "El plazo de bloqueo se aplica solo a los depósitos a plazo fijo. Al hacer uno, usted se compromete a su plazo de bloqueo. Si retira antes de que termine, pierde el interés generado por ese depósito; se redistribuye entre los usuarios que mantuvieron hasta el vencimiento, menos una comisión del protocolo. Su capital se devuelve, pero mientras tanto sus fondos son ilíquidos y no existe un mercado secundario para una posición bloqueada. El ahorro flexible no tiene plazo de bloqueo ni penalización: puede retirar en cualquier momento."
       },
       "stablecoin": {
         "heading": "7. Riesgo de la stablecoin",
@@ -365,7 +414,7 @@
       },
       "custody": {
         "heading": "9. Riesgo de billetera y claves",
-        "body": "Si usa una billetera de autocustodia, perder sus claves o su frase de recuperación significa perder sus fondos de forma permanente: nadie puede restaurarlos. Si usa una billetera administrada, depende de que nuestro socio de infraestructura siga disponible y seguro. Las transacciones on-chain no se pueden revertir, y los fondos enviados a una dirección equivocada no se pueden recuperar."
+        "body": "Si usa una billetera de autocustodia, o eligió firmar solo con su dispositivo, perder sus claves, su dispositivo o su método de recuperación significa perder sus fondos de forma permanente: nadie puede restaurarlos. Si usa una billetera creada para usted con correo electrónico o con una red social, depende de su dispositivo y de que nuestro socio de infraestructura siga disponible y seguro. Las transacciones on-chain no se pueden revertir, y los fondos enviados a una dirección equivocada no se pueden recuperar."
       },
       "regulatory": {
         "heading": "10. Riesgo regulatorio y fiscal",
@@ -542,7 +591,7 @@
     "processingShort": "Procesando",
     "receive": {
       "title": "Depósito",
-      "subtitle": "Envía USDC en Stellar a esta dirección. Aparecerá en tu balance, listo para invertir.",
+      "subtitle": "Envía USDC en Stellar a esta dirección. Aparecerá en tu billetera, listo para invertir.",
       "addressLabel": "Tu dirección",
       "copy": "Copiar",
       "copyAria": "Copiar dirección",
@@ -1300,7 +1349,12 @@
       "savedToast": "Vaquitag guardado",
       "subtitle": "Este es tu vaquitag: el nombre que ven los demás ahorradores y el código que compartes para invitar. Puedes cambiarlo más tarde en tu perfil.",
       "title": "Elige tu vaquitag",
-      "walletPreparing": "Tu billetera todavía se está creando. Puedes elegir el vaquitag ahora; lo guardamos en cuanto la cuenta esté lista."
+      "walletPreparing": "Tu billetera todavía se está creando. Puedes elegir el vaquitag ahora; lo guardamos en cuanto la cuenta esté lista.",
+      "holdRecovery": "Tu vaquitag todavía no está guardado. Protege primero tu billetera y lo guardamos enseguida.",
+      "saveDeclined": "Tu vaquitag todavía no está guardado porque no se confirmó el inicio de sesión. Inténtalo de nuevo y confírmalo.",
+      "saveUnavailable": "Todavía no pudimos guardar tu vaquitag porque tu billetera no está lista. No se perdió nada. Inténtalo de nuevo en un momento.",
+      "protectWallet": "Proteger tu billetera",
+      "tryAgain": "Intentar de nuevo"
     }
   },
   "privacy": {
@@ -1441,7 +1495,18 @@
       "testingOnly": "Solo pruebas",
       "title": "Editar perfil",
       "tutorialCompleted": "Tutorial completado",
-      "tutorialCompletedDesc": "Marca el tutorial de la app como completado."
+      "tutorialCompletedDesc": "Marca el tutorial de la app como completado.",
+      "errors": {
+        "nickname_required": "Escribe un vaquitag.",
+        "nickname_invalid_format": "El vaquitag debe tener entre 3 y 15 caracteres: solo minúsculas y números.",
+        "nickname_not_allowed": "Ese vaquitag no está permitido.",
+        "nickname_taken": "Ese vaquitag ya está en uso. Elige otro.",
+        "email_required": "Escribe un correo electrónico.",
+        "email_too_long": "El correo es demasiado largo (máx. 100 caracteres).",
+        "invalid_email": "Escribe un correo electrónico válido.",
+        "email_taken": "Ese correo ya está registrado en otra cuenta.",
+        "generic": "No pudimos guardar este campo. Inténtalo de nuevo."
+      }
     },
     "notifications": {
       "items": {
@@ -1891,7 +1956,7 @@
           "q": "¿Qué son las insignias mensuales?"
         },
         "custody": {
-          "a": "No. Vaquita es totalmente no custodial. Tus fondos viven en contratos inteligentes y solo tú, con las llaves de tu billetera, puedes moverlos. Nunca vemos ni tocamos tus llaves privadas.",
+          "a": "No. Vaquita nunca guarda tu dinero ni tus llaves. Tus fondos viven en contratos inteligentes y solo se mueven con tu aprobación. Nunca vemos ni tocamos tus llaves privadas.",
           "q": "¿Vaquita guarda mi dinero?"
         },
         "streak": {
@@ -1907,7 +1972,7 @@
           "q": "¿Qué es Vaquita?"
         },
         "withdraw": {
-          "a": "Si elegiste un periodo de bloqueo flexible (0 días), sí. Los depósitos bloqueados se liberan al terminar su plazo. Retirar antes del plazo no está disponible en esta versión.",
+          "a": "Si elegiste un periodo de bloqueo flexible (0 días), sí. Los depósitos a plazo se liberan al terminar su plazo. También puedes retirar uno antes, pero renuncias al interés ganado hasta ese momento, que pasa a quienes se quedan hasta el final, menos una pequeña comisión del protocolo. Siempre recuperas todo lo que pusiste.",
           "q": "¿Puedo retirar mi dinero cuando quiera?"
         }
       },
@@ -2402,14 +2467,15 @@
       "getAssets": "Recibe activos",
       "network": "Red",
       "receive": "Recibir",
-      "selfCustodyDescription": "Vaquita nunca guarda tus llaves. Las transferencias on-chain estarán disponibles muy pronto.",
-      "selfCustodyDescriptionSend": "Vaquita nunca guarda tus llaves.",
-      "selfCustodyTitle": "Wallet de autocustodia",
+      "selfCustodyDescriptionSend": "Vaquita nunca guarda tus llaves. Con tu propia billetera, solo tú las tienes. Con correo o una red social, cada transacción la aprueban tu dispositivo y nuestro socio de billeteras, salvo que hayas elegido firmar solo con tu dispositivo.",
+      "selfCustodyTitle": "Tu billetera y tus llaves",
       "send": "Enviar",
       "title": "Billetera",
       "transferAssets": "Transfiere activos",
       "card": "Tarjeta",
-      "cardSubtitle": "Gasta tus USDC en cualquier lugar"
+      "cardSubtitle": "Gasta tus USDC en cualquier lugar",
+      "cryptoHint": "El puente de USDC y las herramientas on-chain aparecen cuando activas \"{{option}}\" en Preferencias.",
+      "cryptoHintCta": "Ir a Preferencias"
     },
     "profile": {
       "addFriends": "Agregar amigos",
@@ -2514,12 +2580,12 @@
     "card": {
       "title": "Pide tu tarjeta",
       "yourCard": "Tu tarjeta",
-      "providerCard": "una tarjeta {{name}}",
+      "vaquitaCard": "Tarjeta de Vaquita",
       "start": "Empezar",
       "continue": "Continuar",
       "unavailable": "Las tarjetas no están disponibles en esta app.",
       "unavailableNow": "Las tarjetas no están disponibles en este momento. Inténtalo más tarde.",
-      "intro": "Obtén {{card}} que se recarga desde tu billetera. Primero verificas tu identidad; toma unos minutos.",
+      "intro": "Obtén la tarjeta de Vaquita, que se recarga desde tu billetera. Primero verificas tu identidad. Toma unos minutos.",
       "stepsProgress": "{{done}} de {{total}} pasos completados",
       "blocked": {
         "registry-review": "Tus datos están en revisión.",
@@ -2727,11 +2793,28 @@
       "networkHint": "Esta dirección tiene que ser de la red {{network}}.",
       "paste": "Pegar",
       "pasteInvalid": "Eso no parece una dirección válida de {{network}}",
-      "save": "Guardar wallet"
+      "save": "Guardar wallet",
+      "errors": {
+        "label_required": "Escribe un nombre.",
+        "label_too_long": "El nombre es demasiado largo (máx. 60 caracteres).",
+        "address_required": "Escribe una dirección.",
+        "address_too_long": "La dirección es demasiado larga.",
+        "address_has_spaces": "La dirección no puede tener espacios.",
+        "memo_too_long": "El memo es demasiado largo (máx. 64 caracteres).",
+        "network_required": "Falta la red.",
+        "network_unsupported": "Esa red no está soportada.",
+        "already_saved": "Ya tienes esta dirección guardada.",
+        "already_saved_vaquitag": "Ya tienes esta dirección guardada como vaquitag {{label}}. La encuentras en la pestaña Vaquitag.",
+        "already_saved_wallet": "Ya tienes esta dirección guardada como \"{{label}}\".",
+        "not_found": "Esa billetera guardada ya no existe.",
+        "profile_not_found": "No encontramos tu perfil. Inténtalo de nuevo.",
+        "generic": "No pudimos guardar esta billetera. Inténtalo de nuevo."
+      }
     },
     "amountLabel": "Monto",
     "available": "Disponible",
     "exceedsBalance": "Es más de lo que tienes disponible.",
+    "exceedsBalanceWallet": "Es más de lo que tienes en tus ahorros. El dinero de tu billetera no se puede enviar desde aquí.",
     "confirm": {
       "title": "Confirmar retiro"
     },
@@ -2775,11 +2858,13 @@
     "selectAccount": "Elegir cuenta",
     "selectUsername": "Elegir usuario",
     "searchUsername": "Buscar vaquitag",
+    "savedAsUsername": "Guardados como vaquitag",
     "success": {
       "subtitle": "Tu dinero va en camino a {{label}}.",
       "title": "¡Retiro enviado!"
     },
     "blendLeftover": "En Blend",
+    "inWallet": "{{amount}} en tu billetera, fuera de tus ahorros",
     "withdrawFromBlend": "Retirar de Blend",
     "withdrawing": "Retirando…",
     "blendBorrow": "Devuelve tu préstamo de Blend primero",
@@ -3022,7 +3107,7 @@
       "single": "{{name}} te envió",
       "several": "Recibiste {{count}} pagos mientras no estabas.",
       "total": "Total",
-      "inBalance": "Ya está en tu saldo.",
+      "inBalance": "Ya está en tu billetera y puedes ponerlo a ganar.",
       "viewWallet": "Ver billetera",
       "gotIt": "Entendido"
     }
@@ -3106,6 +3191,11 @@
     "devices": "Dispositivos",
     "devicesHelp": "Todos los dispositivos que pueden firmar con esta billetera.",
     "thisDevice": "Este dispositivo",
+    "deviceLabels": {
+      "onboarding": "Dispositivo del alta",
+      "email": "Recuperado por correo",
+      "passkey": "Recuperado con una llave de acceso"
+    },
     "aDevice": "Un dispositivo",
     "wantsToJoin": "{{label}} quiere unirse a esta billetera",
     "approve": "Aprobar",
@@ -3118,7 +3208,13 @@
     "emailConfirmed": "Correo confirmado.",
     "deviceAdded": "Dispositivo agregado.",
     "requestSent": "Solicitud enviada. Apruébala desde un dispositivo que ya tenga esta billetera en los próximos 15 minutos.",
-    "recovered": "Este dispositivo vuelve a formar parte de tu billetera."
+    "recovered": "Este dispositivo vuelve a formar parte de tu billetera.",
+    "errors": {
+      "otpInvalid": "El código no es válido o ya caducó. Pide uno nuevo.",
+      "providerRefused": "El proveedor de la billetera no pudo completar la solicitud. Inténtalo de nuevo."
+    },
+    "resend": "Reenviar código",
+    "resendIn": "Reenviar código en {{seconds}}s"
   },
   "cosign": {
     "confirming": "Verificando que llegó a la red…",
@@ -3131,7 +3227,7 @@
     "reject": "Rechazar",
     "verifying": "Revisando en este dispositivo…",
     "verified": "Revisado en este dispositivo. Esto es exactamente lo que se firma.",
-    "notVerified": "Este dispositivo no pudo verificar el pedido, así que no se aprueba. {{reason}}",
+    "notVerified": "Este dispositivo no pudo verificar el pedido, así que no se aprueba.",
     "deviceNotLinked": "Este dispositivo todavía no es parte de tu billetera, así que no puede aprobar. Agrégalo desde uno que sí lo sea, con tu passkey o con tu email.",
     "linkDevice": "Vincular este dispositivo",
     "expired": "Este pedido venció. Vuelve a empezar la operación.",
@@ -3141,12 +3237,12 @@
     "approved": "Aprobado",
     "approvedPending": "Aprobado. Termina de procesarse en unos segundos.",
     "rejected": "Rechazado. No se firmó nada.",
-    "failed": "No se pudo completar. {{reason}}",
+    "failed": "No se pudo completar. No se perdió nada. Inténtalo de nuevo.",
     "nothingWaiting": "No hay nada esperando tu aprobación",
     "nothingWaitingBody": "Lo que tu billetera tenía que firmar ya está hecho.",
     "account": {
       "title": "Prepara tu billetera",
-      "body": "Para recibir por esta vía, tu billetera necesita un paso más de preparación. Se hace una sola vez y no mueve fondos."
+      "body": "Tu billetera podrá recibir dólares digitales. Se hace una sola vez y no mueve fondos."
     },
     "identity": {
       "title": "Confirma que eres tú",
@@ -3154,7 +3250,9 @@
     },
     "trust": {
       "title": "Habilita {{asset}} en tu billetera",
-      "body": "Tu billetera acepta {{asset}} una sola vez para poder recibirlo. No mueve fondos."
+      "body": "Tu billetera podrá recibir {{asset}}. Se hace una sola vez y no mueve fondos.",
+      "usdcBody": "Tu billetera podrá recibir dólares digitales. Se hace una sola vez y no mueve fondos.",
+      "arsBody": "Tu billetera podrá recibir pesos argentinos desde tu banco. Se hace una sola vez y no mueve fondos."
     },
     "send": {
       "title": "Confirma este envío",
@@ -3196,6 +3294,7 @@
   "dashboard": {
     "apy": "{{apy}}% APY",
     "perDay": "{{amount}} por día",
+    "inWallet": "+ {{amount}} en tu billetera",
     "periodAria": "Período",
     "period": {
       "daily": "Diario",
@@ -3207,6 +3306,7 @@
       "body": "Tus amigos ahorran, tu APY crece."
     },
     "earnedTotal": "{{amount}} hasta hoy",
+    "earningsEstimated": "Estimado: no tuvimos una lectura de tu saldo en este período, así que la cifra es una estimación que aún puede ajustarse.",
     "earningsFailed": "No pudimos leer tus ganancias. Desliza para actualizar.",
     "earningsSoon": "Muy pronto verás aquí lo que ganan tus ahorros, día a día.",
     "activity": {
@@ -3292,7 +3392,7 @@
     },
     "trust": {
       "title": "Habilita un activo en tu billetera",
-      "body": "Tu billetera lo acepta una sola vez para poder recibirlo. No mueve fondos."
+      "body": "Tu billetera podrá recibir este activo. Se hace una sola vez y no mueve fondos."
     },
     "swap": {
       "title": "Cambiar",

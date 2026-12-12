@@ -1,7 +1,7 @@
 import type { TxHistoryRecord } from '@pollar/core';
 import { describe, expect, it } from 'vitest';
-import { type ActivityContext, describeRecord, describeRecords } from './activity';
-import { buildMovements, type AppTransaction } from './transactions';
+import { type ActivityContext, describeRecord, describeRecords, readableSummary } from './activity';
+import { buildMovements, type AppTransaction, withTermAmounts } from './transactions';
 
 const WALLET = 'GWALLET';
 const OTHER = 'GOTHERADDRESS';
@@ -188,5 +188,53 @@ describe('buildMovements', () => {
     // A failed attempt is its own event, and so is the same position months apart.
     expect(buildMovements([transaction], withdrawal({ status: 'FAILED' }))).toHaveLength(2);
     expect(buildMovements([{ ...transaction, timestamp: at - 86_400_000 }], withdrawal({}))).toHaveLength(2);
+  });
+});
+
+describe('readableSummary', () => {
+  it('never lets an operation name through as copy', () => {
+    expect(readableSummary('invoke_contract')).toBeNull();
+    expect(readableSummary('payment')).toBeNull();
+    expect(readableSummary('')).toBeNull();
+    expect(readableSummary(undefined)).toBeNull();
+    expect(readableSummary('Sent 2 USDC to a friend')).toBe('Sent 2 USDC to a friend');
+  });
+});
+
+describe('withTermAmounts', () => {
+  const withdrawal = () =>
+    describeRecords(
+      [record({ hash: 'w', details: { contractId: 'CLOCKS', method: 'withdraw', args: [WALLET, '7'] } })],
+      WALLET,
+      context,
+    );
+  const position = (over: Partial<AppTransaction>) =>
+    ({ id: 'd-1', nonce: '7', kind: 'move', status: 'completed', amount: 0.2, tokenSymbol: 'USDC', ...over }) as AppTransaction;
+
+  it('gives a term withdrawal the amount of its position', () => {
+    expect(withdrawal()[0]!.amount).toBeNull();
+    const [item] = withTermAmounts(withdrawal(), [position({})]);
+    expect(item).toMatchObject({ kind: 'lockedOut', amount: 0.2, asset: 'USDC' });
+  });
+
+  it('prefers the withdrawal entry, which includes the rewards', () => {
+    const [item] = withTermAmounts(withdrawal(), [position({}), position({ id: 'w-1-1', kind: 'withdraw', amount: 0.25 })]);
+    expect(item!.amount).toBe(0.25);
+  });
+
+  it('leaves alone a record with an amount, another position, or no positions', () => {
+    const items = withdrawal();
+    expect(withTermAmounts(items, [position({ nonce: '8' })])[0]!.amount).toBeNull();
+    expect(withTermAmounts(items, [])).toBe(items);
+    const withAmount = [{ ...items[0]!, amount: 1 }];
+    expect(withTermAmounts(withAmount, [position({})])[0]!.amount).toBe(1);
+  });
+});
+
+describe('a failed contract call that tells nothing', () => {
+  it('stays an unnamed operation, so the row shows a translated label', () => {
+    const [item] = describeRecords([record({ status: 'FAILED', summary: 'invoke_contract', details: {} })], WALLET, context);
+    expect(item).toMatchObject({ kind: 'other', status: 'FAILED' });
+    expect(readableSummary(item!.summary)).toBeNull();
   });
 });

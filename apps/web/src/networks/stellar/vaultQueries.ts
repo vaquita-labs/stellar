@@ -146,6 +146,34 @@ export const getVaultUsdcForShares = async (
   return Array.isArray(amounts) ? (amounts[0] ?? 0n) : (amounts as unknown as bigint);
 };
 
+/**
+ * USDC (raw) a `withdraw` of `shares` would credit to `address` right now, read
+ * by simulating the vault's own `withdraw` (it returns the amounts out). Same
+ * math, strategy rounding included, as the real call, which no preview getter
+ * reproduces. `min_amounts_out` is 0 so a shortfall reports instead of failing.
+ * Null when the simulation fails or returns nothing usable: the caller falls
+ * back, it must never treat it as zero.
+ */
+export const simulateVaultWithdrawCredit = async (
+  config: DefindexVaultConfig,
+  address: string,
+  shares: bigint,
+): Promise<bigint | null> => {
+  try {
+    const out = (await simulateVaultCall(
+      config.vaultId,
+      'withdraw',
+      nativeToScVal(shares, { type: 'i128' }),
+      xdr.ScVal.scvVec([nativeToScVal(0n, { type: 'i128' })]),
+      new Address(address).toScVal(),
+    )) as bigint[] | bigint;
+    const first = Array.isArray(out) ? out[0] : out;
+    return typeof first === 'bigint' ? first : null;
+  } catch {
+    return null;
+  }
+};
+
 /** Total df-token supply and total managed USDC (raw), for USDC→shares math. */
 export const getVaultTotals = async (
   config: DefindexVaultConfig,

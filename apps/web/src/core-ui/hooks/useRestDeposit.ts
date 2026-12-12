@@ -1,3 +1,4 @@
+import { authFetch } from '@/networks/stellar/walletSession';
 import { clientEnv } from '@/core-ui/config/clientEnv';
 import { useConfigStore } from '@/core-ui/stores';
 import { useCallback } from 'react';
@@ -8,8 +9,10 @@ export const useRestDeposit = () => {
   const getNextNonce = useCallback(async (): Promise<string | null> => {
     if (!walletAddress) return null;
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/deposit/next-nonce/wallet/${walletAddress}`,
+        { method: 'GET' },
+        walletAddress,
       );
       const data = await response.json();
       const nonce = data?.data?.nonce;

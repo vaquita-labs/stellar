@@ -169,6 +169,31 @@ export const floorAmount = (num: number, digits = AMOUNT_DECIMALS): number => {
 };
 
 /**
+ * How far below a whole cent a balance may sit and still be shown AS that cent:
+ * 1e-6 USDC, ten stroops. A deposit of exactly 0.60 reads back from the vault as
+ * 0.59999994 for a few minutes, because the shares are valued with one floor per
+ * rounding step (see `WITHDRAW_FALLBACK_STROOPS`); the user sees "$0.59" for
+ * money they just put in. Anything farther from the cent than this is real
+ * money and is never rounded up.
+ */
+export const NEAR_CENT_TOLERANCE = 1e-6;
+
+/**
+ * Value to DISPLAY a balance at: the next whole cent up when it is within
+ * `NEAR_CENT_TOLERANCE` below it (0.59999994 → 0.60), otherwise unchanged.
+ *
+ * Display only. Spendable limits (`available`, the withdraw gate, anything
+ * signed) keep the exact floored figure: showing 0.60 for 0.59999994 overstates
+ * the balance by less than a stroop-scale rounding artefact, and nothing may be
+ * validated against it. 0.595 or 0.5999 are NOT near a cent and stay as they are.
+ */
+export const snapToNearCent = (value: number, tolerance = NEAR_CENT_TOLERANCE): number => {
+  if (!Number.isFinite(value) || value <= 0) return value;
+  const cent = Math.round(value * 100) / 100;
+  return cent > value && cent - value < tolerance ? cent : value;
+};
+
+/**
  * Dólares con TODA la precisión que se muestra (hasta `DISPLAY_DECIMALS`), sin
  * redondear hacia arriba: mínimo 2 decimales ($4.00) y hasta 6 cuando el saldo
  * los tiene ($3.001234). Pisamos con `floorAmount` (nunca hacia arriba) antes de

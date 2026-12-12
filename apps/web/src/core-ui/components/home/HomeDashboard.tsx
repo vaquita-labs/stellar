@@ -1,7 +1,7 @@
 'use client';
 
 import { getDepositsData } from '@/core-ui/helpers/deposits';
-import { formatTokenPrecise } from '@/core-ui/helpers/numbers';
+import { formatTokenPrecise, MIN_IDLE_USDC } from '@/core-ui/helpers/numbers';
 import {
   EARNINGS_BARS,
   EarningsUnavailableError,
@@ -11,6 +11,7 @@ import {
   usePassiveUsdc,
   useRecentActivity,
 } from '@/core-ui/hooks';
+import { useWalletUsdc } from '@/core-ui/hooks/useWalletUsdc';
 import { maskAmount, useConfigStore, useHideBalance } from '@/core-ui/stores';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
@@ -197,6 +198,7 @@ export function HomeDashboard({ actions }: { actions?: ReactNode }) {
     return list;
   }, [buckets, pending, period, language]);
   const activity = useRecentActivity(3);
+  const walletUsdc = useWalletUsdc();
 
   // The strip opens on its latest bars and scrolls back into the past.
   // A layout effect, not a plain one: it has to park the strip on today BEFORE
@@ -329,6 +331,14 @@ export function HomeDashboard({ actions }: { actions?: ReactNode }) {
                 </>
               )}
             </span>
+            {/* Idle USDC in the wallet: informative only, not part of the balance above. */}
+            {walletUsdc !== null && walletUsdc > MIN_IDLE_USDC && (
+              <span className="text-sm font-semibold text-black/70">
+                {t('dashboard.inWallet', '+ {{amount}} in your wallet', {
+                  amount: maskAmount(money(walletUsdc), hideBalance),
+                })}
+              </span>
+            )}
           </div>
         </section>
 
@@ -384,8 +394,11 @@ export function HomeDashboard({ actions }: { actions?: ReactNode }) {
                     >
                       <div className="flex w-full flex-1 flex-col items-center justify-end gap-1">
                         {!bar.ghost && (
-                          <span className="whitespace-nowrap text-[9px] font-semibold text-black tabular-nums">
-                            {hideBalance ? '••' : money(bar.earned)}
+                          <span
+                            className="whitespace-nowrap text-[9px] font-semibold text-black tabular-nums"
+                            title={bar.estimated ? t('dashboard.earningsEstimated') : undefined}
+                          >
+                            {hideBalance ? '••' : `${bar.estimated ? '≈ ' : ''}${money(bar.earned)}`}
                           </span>
                         )}
                         <motion.div

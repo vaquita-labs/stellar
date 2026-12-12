@@ -186,6 +186,29 @@ export const findTransactionFor = (transactions: AppTransaction[], item: Activit
 };
 
 /**
+ * A term withdrawal's record only holds the position's number, not the money:
+ * it comes from what the API knows of that position. The withdrawal's own entry
+ * when there is one (it includes the rewards), else the amount the position
+ * was opened with, which is exactly what an early withdrawal returns. A
+ * record that already carries its amount is left alone.
+ */
+export const withTermAmounts = (items: ActivityItem[], transactions: AppTransaction[]): ActivityItem[] => {
+  if (transactions.length === 0) return items;
+  let changed = false;
+  const filled = items.map((item) => {
+    if ((item.kind !== 'lockedOut' && item.kind !== 'lockedIn') || item.amount !== null || !item.nonce) return item;
+    const ofPosition = transactions.filter((transaction) => transaction.nonce === item.nonce);
+    const source =
+      (item.kind === 'lockedOut' ? ofPosition.find((t) => t.kind === 'withdraw' && t.status === 'completed') : undefined) ??
+      ofPosition.find((t) => t.kind === 'move' && t.status !== 'failed');
+    if (!source) return item;
+    changed = true;
+    return { ...item, amount: source.amount, asset: item.asset ?? source.tokenSymbol };
+  });
+  return changed ? filled : items;
+};
+
+/**
  * Todo lo que pasó, del más nuevo al más viejo. Una posición a plazo figura en
  * las dos lecturas (es la misma transacción): se queda la de la API, que sabe el
  * plazo y las recompensas.

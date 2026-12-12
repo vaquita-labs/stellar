@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '@/core-ui/helpers/dates';
 import { Modal, toast } from '@heroui/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
@@ -56,15 +57,6 @@ interface AchievementModalProps {
   onViewAchievements?: () => void;
 }
 
-const formatDate = (iso?: string) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  // Short form matches the Duolingo reference ("NOV 4, 2021") and reads
-  // well in the small uppercase pill.
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-};
-
 type Phase = 'detail' | 'reward' | 'minting' | 'minted';
 
 /* ------------------------------------------------------------------ */
@@ -98,7 +90,7 @@ export function AchievementModal({
   onOpenChange,
   onViewAchievements,
 }: AchievementModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // El caller pone `achievement` en null al cerrar (mismo render que open=false).
   // Sin retenerlo, el `if (!achievement) return null` de abajo desmonta el
   // Modal.Backdrop en ese mismo render y la animación de salida (data-[exiting])
@@ -472,7 +464,7 @@ export function AchievementModal({
 
         {achievement.date && (
           <span className="inline-flex items-center text-[11px] font-bold uppercase tracking-wider bg-primary/30 text-[#7A3E00] rounded-full px-3 py-1">
-            {formatDate(achievement.date)}
+            {formatDate(achievement.date, i18n.language)}
           </span>
         )}
 
@@ -727,7 +719,7 @@ export function AchievementModal({
               remaining context. */}
           {achievement.date && (
             <span className="inline-flex items-center text-[11px] font-bold uppercase tracking-wider bg-primary/30 text-[#7A3E00] rounded-full px-3 py-1">
-              {formatDate(achievement.date)}
+              {formatDate(achievement.date, i18n.language)}
             </span>
           )}
 

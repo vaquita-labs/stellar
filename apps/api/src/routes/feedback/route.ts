@@ -27,8 +27,8 @@ import { getSessionWallet, requireSessionWallet } from '../../lib/walletAuth';
 /**
  * Feedback and bug reports sent from inside the app (`/feedback`).
  *
- * Three surfaces: filing a report, the public board where other users can second
- * one, and the bytes of an attached screenshot. Triage still happens in
+ * Three surfaces: filing a report, the board where other users can second one,
+ * and the bytes of an attached screenshot (visible to its author only). Triage still happens in
  * `apps/admin`, which reads Prisma directly, so no admin-authenticated read path
  * exists here.
  *
@@ -260,33 +260,33 @@ router.post('/:id/vote', requireSessionWallet, async (req, res) => {
 /**
  * GET /api/v1/feedback/attachments/:id — the image bytes.
  *
- * Unauthenticated on purpose: this is what an `<img src>` on the board hits, and
- * an image tag cannot carry the session header. The id is a random uuid and the
- * response carries only the picture — no title, no author, nothing that ties it
- * back to a wallet — so an unguessed URL leaks nothing and a guessed one is a
- * screenshot already visible to every logged-in user on the board.
+ * Session-gated and author-only. Attachments are often bank receipts (full name,
+ * account number), so they are visible in the app to the user who filed the
+ * report and nobody else; other users see the report's text on the board without
+ * its images, and the board payload does not even carry their ids. The team
+ * reads every attachment through the passcode-gated admin route instead.
  *
- * That last sentence is only true because `getFeedbackAttachment` joins the
- * post and serves nothing but an approved one. An id whose report is held or
- * rejected is a 404 here, and the admin screen reads those through its own
- * passcode-gated route.
+ * An unknown id, a report that is not approved, and a report filed by someone
+ * else all answer 404, so ids of other people's attachments are never confirmed.
+ * An `<img src>` cannot send the session header, so the web app fetches this with
+ * `authFetch` and shows the blob.
  */
-router.get('/attachments/:id', async (req, res) => {
+router.get('/attachments/:id', requireSessionWallet, async (req, res) => {
   const id = String(req.params.id ?? '');
   if (!UUID_RE.test(id)) return res.status(404).end();
 
   try {
-    const file = await getFeedbackAttachment(id);
+    const file = await getFeedbackAttachment(id, getSessionWallet(res));
     if (!file) return res.status(404).end();
 
     res.setHeader('Content-Type', file.contentType);
     res.setHeader('Content-Length', String(file.data.length));
-    // Five minutes, not a year. The bytes really are immutable, but visibility
-    // is not: a report can be approved now and rejected an hour from now, and
-    // an `immutable` response would keep serving the picture from caches long
-    // after the takedown. Short enough that a takedown means something, long
-    // enough that scrolling the board is not a fresh fetch per thumbnail.
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    // Private: the bytes belong to one user, so no shared cache may keep them.
+    // Five minutes, not a year: visibility can change (a report approved now
+    // can be rejected later) and a takedown should mean something.
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    // The answer depends on who asks; keep one user's copy from being reused for another.
+    res.setHeader('Vary', 'Authorization');
     // The response is an image and nothing else; refuse to be interpreted as
     // anything a browser might execute.
     res.setHeader('X-Content-Type-Options', 'nosniff');

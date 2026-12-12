@@ -1,4 +1,3 @@
-import { clientEnv } from '@/core-ui/config/clientEnv';
 import { DepositResponseDTO, TotalDepositsResponseDTO } from '@/core-ui/types';
 import { useQuery } from '@tanstack/react-query';
 
@@ -12,9 +11,9 @@ export const useAdminDeposits = () => {
     queryKey: ['deposit', 'admin', 'network', NETWORK_NAME, 'complete'],
     queryFn: async () => {
       try {
-        const response = await fetch(
-          `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/deposit/admin/network/${NETWORK_NAME}/complete`
-        );
+        // Through the admin app's own route: the API wants the admin secret,
+        // which stays on the server.
+        const response = await fetch(`/api/admin/deposits?network=${encodeURIComponent(NETWORK_NAME)}`);
 
         const data = await response.json();
 

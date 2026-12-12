@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdClose, MdContentPaste, MdOutlineStickyNote2 } from 'react-icons/md';
 import { useIsMobile } from '../../../hooks';
+import { translateSavedWalletError } from '../../../helpers/apiErrorMessages';
 import { SavedWallet, useCreateSavedWallet } from '../../../hooks/useSavedWallets';
 import { useConfigStore } from '../../../stores';
 import { PressableButton } from '../../molecules/PressableButton';
@@ -124,7 +125,7 @@ export function AddWalletForm({ onCreated }: AddWalletFormProps) {
       });
       onCreated(wallet);
     } catch (e) {
-      setError((e as Error)?.message ?? t('withdraw.addWallet.error', 'Could not save the wallet'));
+      setError(translateSavedWalletError(t, e));
     }
   };
 

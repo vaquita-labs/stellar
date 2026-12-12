@@ -1,6 +1,6 @@
 'use client';
 
-import { DISPLAY_DECIMALS, floorAmount } from '@/core-ui/helpers/numbers';
+import { DISPLAY_DECIMALS, floorAmount, snapToNearCent } from '@/core-ui/helpers/numbers';
 import { subscribeLiveTick } from '@/core-ui/hooks';
 import { useEffect, useRef, useState } from 'react';
 
@@ -31,9 +31,16 @@ export const accruedAt = (terms: AccrualTerm[], now: number) =>
  * Los 4 decimales restantes SIEMPRE se muestran, incluso en ceros ($0.00 →
  * "0000"): así el saldo no queda "pelado" cuando es redondo y el ancho es casi
  * constante, que es lo que hace que la pastilla no salte.
+ *
+ * Única excepción al piso: un saldo a menos de 1e-6 de un centavo redondo se
+ * muestra como ese centavo ($0.60 y no $0.59 con 0.59999994, que es lo que lee
+ * el vault justo después de depositar 0.60). Se corrige el valor ANTES de
+ * partirlo, así los decimales chicos concuerdan con la cifra grande (000000,
+ * nunca "$0.60" + "999994"). Solo es lo que se pinta: ningún límite de gasto
+ * pasa por acá.
  */
 export const formatLiveBalance = (value: number, decimals: number = DISPLAY_DECIMALS) => {
-  const [int, dec = ''] = floorAmount(value, decimals).toFixed(decimals).split('.');
+  const [int, dec = ''] = floorAmount(snapToNearCent(value), decimals).toFixed(decimals).split('.');
   return { big: `$${Number(int).toLocaleString()}.${dec.slice(0, 2)}`, sub: dec.slice(2) };
 };
 

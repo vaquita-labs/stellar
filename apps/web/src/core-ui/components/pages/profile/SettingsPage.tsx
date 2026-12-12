@@ -160,12 +160,6 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
   );
 }
 
-const formatDate = (iso: string) => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-};
-
 /** Sub-pantallas de Ajustes que <SettingsModal> puede apilar como panel. */
 export type SettingsSubKey = 'preferences' | 'profile' | 'notifications' | 'wallet' | 'privacy';
 

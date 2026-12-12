@@ -36,6 +36,34 @@ export const RELEASE_NOTE_DEFAULT_LANGUAGE = 'es';
 export const RELEASE_NOTE_TRANSLATED_LANGUAGES = ['en', 'pt'] as const;
 export type ReleaseNoteLanguage = (typeof RELEASE_NOTE_TRANSLATED_LANGUAGES)[number];
 
+/**
+ * The languages the app actually ships texts for: the base language of the
+ * notes plus the translated ones. The single source for what the language
+ * selector may offer and what the preferences endpoint accepts (BUG-038: an
+ * "Italiano" option the app had no texts for stored `it` and stayed put).
+ */
+export const APP_LANGUAGES = [RELEASE_NOTE_DEFAULT_LANGUAGE, ...RELEASE_NOTE_TRANSLATED_LANGUAGES] as const;
+export type AppLanguage = (typeof APP_LANGUAGES)[number];
+/** What the app shows when a stored language is not one it ships (matches the web's default). */
+export const APP_FALLBACK_LANGUAGE: AppLanguage = 'en';
+
+/** The shipped language an id stands for (`'pt-BR'` is `pt`), or null. Only the primary subtag counts. */
+export const toAppLanguage = (value: string | null | undefined): AppLanguage | null => {
+  const primary = (value ?? '').trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return (APP_LANGUAGES as readonly string[]).includes(primary) ? (primary as AppLanguage) : null;
+};
+
+/**
+ * A stored profile language made safe to hand to the client: a shipped one is
+ * kept, an unsupported one (`it`) becomes the fallback, and "no language yet"
+ * stays empty so the client keeps choosing from the device. Read-time only: the
+ * stored value is not touched.
+ */
+export const resolveProfileLanguage = (stored: string | null | undefined): string => {
+  if (!stored) return '';
+  return toAppLanguage(stored) ?? APP_FALLBACK_LANGUAGE;
+};
+
 export type ReleaseNoteTranslation = { title: string; body: string };
 export type ReleaseNoteTranslations = Partial<Record<ReleaseNoteLanguage, ReleaseNoteTranslation>>;
 
@@ -107,9 +135,32 @@ export type ReleaseNoteDTO = {
    * language switch then needs no refetch.
    */
   translations: ReleaseNoteTranslations;
+  /**
+   * The language `title` and `body` are written in. The raw note is always the
+   * source language; `localizeReleaseNote` swaps in a translation and says so
+   * here, so the client can tell a note in the reader's language from one that
+   * fell back to the source (BUG-015: Spanish notes in an English app).
+   */
+  language: AppLanguage;
   publishedAt: string | null;
   imageIds: string[];
 };
+
+/**
+ * The note with `title`/`body` in the requested language when a complete
+ * translation exists, otherwise in the source language, and `language` saying
+ * which one it ended up as. `translations` stays untouched.
+ */
+export const localizeReleaseNote = (note: ReleaseNoteDTO, requested: string | null | undefined): ReleaseNoteDTO => {
+  const primary = toAppLanguage(requested);
+  const translated = primary && isTranslatedLanguage(primary) ? note.translations[primary] : undefined;
+  if (primary && translated) return { ...note, title: translated.title, body: translated.body, language: primary };
+  return { ...note, language: RELEASE_NOTE_DEFAULT_LANGUAGE };
+};
+
+/** The shipped languages a note has no complete text for (what the admin warns about). */
+export const missingReleaseNoteLanguages = (note: { translations: ReleaseNoteTranslations }): ReleaseNoteLanguage[] =>
+  RELEASE_NOTE_TRANSLATED_LANGUAGES.filter((language) => !note.translations[language]);
 
 /** What the admin screen edits, drafts included. */
 export type AdminReleaseNoteDTO = ReleaseNoteDTO & {
@@ -133,6 +184,7 @@ const toDTO = (row: NoteRow): ReleaseNoteDTO => ({
   title: row.title,
   body: row.body,
   translations: parseReleaseNoteTranslations(row.translations),
+  language: RELEASE_NOTE_DEFAULT_LANGUAGE,
   publishedAt: row.publishedAt?.toISOString() ?? null,
   imageIds: (row.images ?? []).map((image) => image.id),
 });

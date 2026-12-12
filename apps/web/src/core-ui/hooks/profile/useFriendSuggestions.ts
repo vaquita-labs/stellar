@@ -17,6 +17,8 @@ export const useFriendSuggestions = (limit = 5) => {
     queryFn: async () => {
       const data = await getJson<FriendSuggestionsResponseDTO>(
         `/follows/wallet/${walletAddress}/suggestions?limit=${limit}`,
+        undefined,
+        walletAddress,
       );
       return data ?? { networkName: network?.networkName ?? '', suggestions: [] };
     },

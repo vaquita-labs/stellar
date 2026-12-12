@@ -16,8 +16,14 @@ vi.mock('@vaquita/shared', async (importOriginal) => {
 
 const { getPassiveEarnings, getTokenBySymbol } = await import('@vaquita/shared');
 const { default: earningsRouter } = await import('./route');
+const { issueSessionToken } = await import('../../lib/walletAuth');
 
 const WALLET = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
+const OTHER = 'GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ';
+const walletToken = issueSessionToken(WALLET).token;
+const get = (url: string, token: string | null = walletToken) =>
+  fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
+
 let base: string;
 let server: ReturnType<express.Express['listen']>;
 
@@ -35,12 +41,13 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 beforeEach(() => {
+  vi.mocked(getPassiveEarnings).mockClear();
   vi.mocked(getPassiveEarnings).mockImplementation(async (input: unknown) => ({ echo: input }) as never);
 });
 
 describe('GET /earnings/network/:network/wallet/:wallet', () => {
   it('reads the wallet with the defaults of the period', async () => {
-    const res = await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}?period=monthly&tz=America/La_Paz`);
+    const res = await get(`${base}/earnings/network/Stellar/wallet/${WALLET}?period=monthly&tz=America/La_Paz`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { echo: Record<string, unknown> } };
     expect(body.data.echo).toMatchObject({ walletAddress: WALLET, tokenId: 2, period: 'monthly', count: 6, timeZone: 'America/La_Paz' });
@@ -48,7 +55,7 @@ describe('GET /earnings/network/:network/wallet/:wallet', () => {
   });
 
   it('defaults to daily, seven buckets, UTC and USDC when the query is empty', async () => {
-    const res = await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}`);
+    const res = await get(`${base}/earnings/network/Stellar/wallet/${WALLET}`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { echo: Record<string, unknown> } };
     expect(body.data.echo).toMatchObject({
@@ -62,7 +69,7 @@ describe('GET /earnings/network/:network/wallet/:wallet', () => {
   });
 
   it('defaults yearly to three buckets', async () => {
-    const res = await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}?period=yearly`);
+    const res = await get(`${base}/earnings/network/Stellar/wallet/${WALLET}?period=yearly`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { echo: Record<string, unknown> } };
     expect(body.data.echo).toMatchObject({ period: 'yearly', count: 3 });
@@ -86,7 +93,7 @@ describe('GET /earnings/network/:network/wallet/:wallet', () => {
       asOf: '2026-10-28T19:00:00.000Z',
     } as never);
 
-    const res = await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}?period=daily&tz=America/La_Paz`);
+    const res = await get(`${base}/earnings/network/Stellar/wallet/${WALLET}?period=daily&tz=America/La_Paz`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Record<string, unknown> };
     expect(body.data).toMatchObject({
@@ -107,13 +114,26 @@ describe('GET /earnings/network/:network/wallet/:wallet', () => {
     ]);
   });
 
+  it('answers 401 without a session token', async () => {
+    const res = await get(`${base}/earnings/network/Stellar/wallet/${WALLET}`, null);
+    expect(res.status).toBe(401);
+    expect(vi.mocked(getPassiveEarnings)).not.toHaveBeenCalled();
+  });
+
+  it("answers 403 with another wallet's token", async () => {
+    const res = await get(`${base}/earnings/network/Stellar/wallet/${WALLET}`, issueSessionToken(OTHER).token);
+    expect(res.status).toBe(403);
+    expect(vi.mocked(getPassiveEarnings)).not.toHaveBeenCalled();
+  });
+
   it('refuses what it cannot read', async () => {
-    expect((await fetch(`${base}/earnings/network/Stellar/wallet/not-a-wallet`)).status).toBe(400);
-    expect((await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}?period=hourly`)).status).toBe(400);
-    expect((await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}?count=0`)).status).toBe(400);
-    expect((await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}?count=999`)).status).toBe(400);
-    expect((await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}?tz=Nowhere/Land`)).status).toBe(400);
-    expect((await fetch(`${base}/earnings/network/Nope/wallet/${WALLET}`)).status).toBe(404);
-    expect((await fetch(`${base}/earnings/network/Stellar/wallet/${WALLET}?token=NOPE`)).status).toBe(404);
+    // A malformed address can never match a session wallet: the guard answers first.
+    expect((await get(`${base}/earnings/network/Stellar/wallet/not-a-wallet`)).status).toBe(403);
+    expect((await get(`${base}/earnings/network/Stellar/wallet/${WALLET}?period=hourly`)).status).toBe(400);
+    expect((await get(`${base}/earnings/network/Stellar/wallet/${WALLET}?count=0`)).status).toBe(400);
+    expect((await get(`${base}/earnings/network/Stellar/wallet/${WALLET}?count=999`)).status).toBe(400);
+    expect((await get(`${base}/earnings/network/Stellar/wallet/${WALLET}?tz=Nowhere/Land`)).status).toBe(400);
+    expect((await get(`${base}/earnings/network/Nope/wallet/${WALLET}`)).status).toBe(404);
+    expect((await get(`${base}/earnings/network/Stellar/wallet/${WALLET}?token=NOPE`)).status).toBe(404);
   });
 });

@@ -29,8 +29,9 @@ const start = () => {
     // recargar el documento, así que el automático se pierde los cambios de
     // ruta del cliente, que son casi todos.
     capture_pageview: false,
-    // El replay tiene su propio flag y arranca apagado: /privacy todavía no dice
-    // que se graban sesiones, y la app no tiene mecanismo de consentimiento.
+    // El replay tiene su propio flag y arranca apagado. /privacy lo describe (qué
+    // se graba, qué se oculta y para qué), pero la app no tiene mecanismo de
+    // consentimiento: prenderlo en un entorno es una decisión del equipo.
     //
     // Nota sobre el 404 de `/ingest/array/<key>/config`: es ruido, no un fallo.
     // posthog-js pide la config remota primero por ahí, y si el proyecto no tiene
@@ -41,6 +42,10 @@ const start = () => {
     // más en el init y nada más. Se arregla del lado de PostHog (que el proyecto
     // genere el asset), no acá.
     disable_session_recording: !isSessionReplayEnabled(),
+    // El replay no graba la consola: los logs de la app pueden llevar tokens o
+    // direcciones, y el proyecto de PostHog podría prenderlo por remoto
+    // (`consoleLogRecordingEnabled`). Con `false` el cliente lo ignora.
+    enable_recording_console_log: false,
     // Se empieza CERRADO y se destapa a mano lo que haga falta, nunca al revés:
     // destapar de más se arregla, taparlo después no —el dato ya salió y ya está
     // guardado en un tercero—.

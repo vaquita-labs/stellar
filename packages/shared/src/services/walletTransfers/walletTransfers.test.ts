@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isSelfTransfer,
+  listReceivedWalletTransfers,
   recordWalletTransfer,
   type WalletTransferRecord,
   type WalletTransferRepository,
@@ -37,6 +38,23 @@ class MemoryWalletTransferRepository implements WalletTransferRepository {
   async findProfileIdByWalletAddress(walletAddress: string) {
     return this.profilesByAddress.get(walletAddress) ?? null;
   }
+
+  async listReceived(walletAddress: string, limit: number) {
+    return [...this.rows.values()]
+      .filter((r) => r.destinationAddress === walletAddress)
+      .sort((a, b) => b.confirmedAt.getTime() - a.confirmedAt.getTime())
+      .slice(0, limit)
+      .map((r) => ({
+        id: r.id,
+        amount: r.amount,
+        senderAddress: r.walletAddress,
+        senderNickname: this.nicknames.get(r.walletAddress) ?? null,
+        transactionHash: r.transactionHash,
+        confirmedAt: r.confirmedAt.getTime(),
+      }));
+  }
+
+  nicknames = new Map<string, string>();
 
   /** Seeds a row the way a racing request would: written, but not through `create`. */
   seed(row: Omit<WalletTransferRecord, 'id' | 'createdAt' | 'updatedAt'>) {
@@ -133,5 +151,31 @@ describe('recordWalletTransfer', () => {
 
     expect(data).toBeNull();
     expect(error?.message).toBe('connection lost');
+  });
+});
+
+describe('listReceivedWalletTransfers', () => {
+  it('returns only transfers addressed to the wallet, newest first, with the sender nickname', async () => {
+    const repo = new MemoryWalletTransferRepository();
+    repo.nicknames.set('GSENDER', 'ana');
+    await recordWalletTransfer(repo, { ...SEND, transactionHash: 'old', confirmedAt: new Date('2026-09-01T00:00:00Z') });
+    await recordWalletTransfer(repo, { ...SEND, transactionHash: 'new', confirmedAt: new Date('2026-09-02T00:00:00Z') });
+    await recordWalletTransfer(repo, { ...SEND, destinationAddress: 'GOTHER', transactionHash: 'other' });
+
+    const { data, error } = await listReceivedWalletTransfers(repo, 'GDEST');
+
+    expect(error).toBeNull();
+    expect(data.map((t) => t.transactionHash)).toEqual(['new', 'old']);
+    expect(data[0]).toMatchObject({ senderAddress: 'GSENDER', senderNickname: 'ana', amount: 12.5 });
+  });
+
+  it('reports a repository failure as an error with no rows', async () => {
+    const repo = new MemoryWalletTransferRepository();
+    repo.listReceived = async () => {
+      throw new Error('db down');
+    };
+    const { data, error } = await listReceivedWalletTransfers(repo, 'GDEST');
+    expect(data).toEqual([]);
+    expect(error?.message).toBe('db down');
   });
 });

@@ -1,4 +1,5 @@
 import { clientEnv } from '@/core-ui/config/clientEnv';
+import { authFetch } from '@/networks/stellar/walletSession';
 
 const API_BASE = `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1`;
 
@@ -24,6 +25,11 @@ type ApiInit = RequestInit & {
    * cortarse. Úsalo en las que gatean el render.
    */
   timeoutMs?: number;
+  /**
+   * Wallet whose session token the route requires. The request then goes
+   * through `authFetch` (Bearer token, one transparent login if there is none).
+   */
+  authWallet?: string | null | undefined;
 };
 
 /**
@@ -33,7 +39,7 @@ type ApiInit = RequestInit & {
  * (or `null` when the body has none / the status is in `okStatuses`).
  */
 export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T | null> {
-  const { okStatuses = [], timeoutMs, ...rest } = init;
+  const { okStatuses = [], timeoutMs, authWallet, ...rest } = init;
 
   // Sin `timeoutMs` se conserva el comportamiento anterior (sin límite). Con él
   // se aborta la request y el `await` rechaza, para que quien la espera pueda
@@ -42,10 +48,13 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T |
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
-    const response = await fetch(`${API_BASE}${path}`, {
+    const requestInit: RequestInit = {
       ...rest,
       ...(controller ? { signal: rest.signal ?? controller.signal } : {}),
-    });
+    };
+    const response = authWallet
+      ? await authFetch(`${API_BASE}${path}`, requestInit, authWallet)
+      : await fetch(`${API_BASE}${path}`, requestInit);
     const body: ApiEnvelope<T> | null = await response.json().catch(() => null);
 
     if (!response.ok) {
@@ -60,21 +69,27 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T |
 }
 
 /** GET helper that unwraps `data`. */
-export function getJson<T>(path: string, okStatuses?: number[]): Promise<T | null> {
-  return apiFetch<T>(path, { okStatuses });
+export function getJson<T>(path: string, okStatuses?: number[], authWallet?: string | null): Promise<T | null> {
+  return apiFetch<T>(path, { okStatuses, authWallet });
 }
 
 /** POST helper that JSON-encodes the body (when given) and unwraps `data`. */
-export function postJson<T>(path: string, body?: unknown, okStatuses?: number[]): Promise<T | null> {
+export function postJson<T>(
+  path: string,
+  body?: unknown,
+  okStatuses?: number[],
+  authWallet?: string | null,
+): Promise<T | null> {
   return apiFetch<T>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     okStatuses,
+    authWallet,
   });
 }
 
 /** DELETE helper that unwraps `data`. */
-export function delJson<T>(path: string, okStatuses?: number[]): Promise<T | null> {
-  return apiFetch<T>(path, { method: 'DELETE', okStatuses });
+export function delJson<T>(path: string, okStatuses?: number[], authWallet?: string | null): Promise<T | null> {
+  return apiFetch<T>(path, { method: 'DELETE', okStatuses, authWallet });
 }

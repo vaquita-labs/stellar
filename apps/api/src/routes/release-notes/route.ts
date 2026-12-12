@@ -6,6 +6,8 @@ import {
   getRecentReleaseNotes,
   getReleaseNoteImage,
   getUnseenReleaseNote,
+  localizeReleaseNote,
+  resolveProfileLanguage,
   sendError,
   sendSuccess,
 } from '@vaquita/shared';
@@ -35,15 +37,26 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  *   someone who skipped a launch still finds out what shipped.
  *
  * Both come from one round trip because the client needs them together.
+ *
+ * Each note carries `language`: the language its `title`/`body` are written in.
+ * It is the requested language (`?lang=`, else the profile's) when the note has
+ * a complete translation for it, otherwise the source language. A client in
+ * another language can therefore tell a note it can read from one that fell
+ * back, and not open the popup with text the reader did not choose.
  */
 router.get('/latest', requireSessionWallet, async (req, res) => {
   try {
     const { profileData } = await getProfile(getSessionWallet(res));
+    const lang = typeof req.query.lang === 'string' && req.query.lang ? req.query.lang : profileData?.language;
+    const language = resolveProfileLanguage(lang) || undefined;
     const [note, notes] = await Promise.all([
       getUnseenReleaseNote(profileData?.id ?? null),
       getRecentReleaseNotes(),
     ]);
-    return sendSuccess(res, { note, notes });
+    return sendSuccess(res, {
+      note: note ? localizeReleaseNote(note, language) : null,
+      notes: notes.map((n) => localizeReleaseNote(n, language)),
+    });
   } catch (err) {
     req.log.error({ err }, 'Failed to read the latest release note');
     return sendError(res, 'Failed to load release notes', null, 500);

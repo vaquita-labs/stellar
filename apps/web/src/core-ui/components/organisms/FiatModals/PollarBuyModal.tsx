@@ -23,6 +23,7 @@ import {
 } from '@pollar/core';
 import { ProviderRegistrationModal, RegistryCheckModal, RequirementFormModal, usePollar } from '@pollar/react';
 import { Spinner } from '@heroui/react';
+import { appRoutesForCountry } from '@/networks/pollar/rampCountries';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IconType } from 'react-icons';
@@ -45,6 +46,7 @@ import {
   usePendingCreditStore,
   useRampActiveStore,
   useWalletRecoveryStore,
+  withAssetWanted,
 } from '../../../stores';
 import { AmountStep, useAmountShake } from '../../molecules/AmountStep';
 import { AppModal } from '../../molecules/AppModal';
@@ -150,9 +152,8 @@ export function PollarBuyModal({ open, country, onOpenChange, onBack }: PollarBu
   const custodyChoice = appConfig.application?.walletCustodyMode === 'USER_CHOICE';
 
   // Vaquita holds USDC on Stellar: the country's routes that end there.
-  const countryRoutes = (routes ?? []).filter(
-    (r) => r.fiat.country === country && r.asset.chain === 'STELLAR' && r.asset.code.toUpperCase() === 'USDC',
-  );
+  // Same rule the country picker uses to offer the country (`isStellarUsdcRoute`).
+  const countryRoutes = appRoutesForCountry(routes, country);
   const route = countryRoutes[0] ?? null;
   const fields = selected ? rampQuoteFields(selected) : [];
 
@@ -451,7 +452,10 @@ export function PollarBuyModal({ open, country, onOpenChange, onBack }: PollarBu
   };
 
   /** Adds the trustline a dropped route needs, then quotes again. */
-  const trustAsset = async (asset: { code: string; issuer: string }) => {
+  const trustAsset = (asset: { code: string; issuer: string }) =>
+    // The approval of an on-demand asset (ARS) is hidden unless a flow says it wants it.
+    withAssetWanted(asset.code, () => trustAssetOnce(asset));
+  const trustAssetOnce = async (asset: { code: string; issuer: string }) => {
     setBusy('trust');
     setError(null);
     try {

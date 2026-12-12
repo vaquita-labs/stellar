@@ -1,7 +1,8 @@
 'use client';
 
 import { usePollar } from '@pollar/react';
-import { signingIntentFor, useDialogClaim } from '../../../stores';
+import { useEffect } from 'react';
+import { isSigningPreApproved, signingIntentFor, useDialogClaim } from '../../../stores';
 import { ConfirmSheet } from './ConfirmSheet';
 
 /**
@@ -17,7 +18,18 @@ export function ConfirmHost() {
   // so deferring it loses nothing. Any other confirmation belongs to something
   // the user is doing right now, possibly from inside one of those sheets (a
   // retry that enables an asset): hiding it would leave that action hanging.
-  const mine = useDialogClaim('confirm', confirmation !== null);
-  const deferrable = signingIntentFor(confirmation?.unsignedXdr) === 'session';
-  return <ConfirmSheet confirmation={mine || !deferrable ? confirmation : null} />;
+  const deferrable = confirmation !== null && signingIntentFor(confirmation.unsignedXdr) === 'session';
+  // The login retried after a transient refusal and the user already confirmed
+  // this exact sign-in a moment ago: answer it without a second dialog.
+  const preApproved = deferrable && isSigningPreApproved(confirmation?.unsignedXdr);
+  useEffect(() => {
+    if (preApproved) confirmation?.confirm();
+  }, [preApproved, confirmation]);
+
+  // Two claims so the queue of startup modals only yields to the sign-in
+  // confirmation, not to a confirmation inside a flow that already owns the screen.
+  const sessionMine = useDialogClaim('session-confirm', deferrable && !preApproved);
+  useDialogClaim('confirm', confirmation !== null && !deferrable);
+  const shown = deferrable ? sessionMine : true;
+  return <ConfirmSheet confirmation={shown && !preApproved ? confirmation : null} />;
 }

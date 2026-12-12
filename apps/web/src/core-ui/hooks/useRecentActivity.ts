@@ -3,9 +3,14 @@
 import type { PollarClient, TxHistoryContent } from '@pollar/core';
 import { usePollar } from '@pollar/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { WITHDRAW_SLIPPAGE_BPS } from '@/networks/stellar/vaultQueries';
 import { type ActivityContext, type ActivityItem, describeRecords } from '../helpers/activity';
+import { mergeReceivedTransfers } from '../helpers/receivedTransfers';
+import { buildTransactions, withTermAmounts } from '../helpers/transactions';
 import { useConfigStore } from '../stores';
+import { useDepositsComplete } from './useDepositsComplete';
+import { useReceivedTransfers } from './useReceivedTransfers';
 
 export type { ActivityItem, ActivityKind } from '../helpers/activity';
 
@@ -80,13 +85,24 @@ function useActivitySource() {
 }
 
 /**
+ * Fills in what a term movement's record leaves out (its amount) from the
+ * positions the API knows. A read still loading just leaves the rows as they are.
+ */
+function useTermAmounts(items: ActivityItem[] | undefined, walletAddress: string | null | undefined) {
+  const { data: deposits } = useDepositsComplete(walletAddress ?? undefined);
+  const transactions = useMemo(() => buildTransactions(deposits?.deposits ?? []), [deposits]);
+  return useMemo(() => (items ? withTermAmounts(items, transactions) : items), [items, transactions]);
+}
+
+/**
  * The wallet's latest movements on chain, as the SDK keeps them: payments,
  * money into and out of the savings, badges. Three is what the home shows.
  * Sign-ins are left out, so it reads on until it has `limit` real movements.
  */
 export function useRecentActivity(limit = 3) {
   const { walletAddress, enabled, read } = useActivitySource();
-  return useQuery<ActivityItem[]>({
+  const received = useReceivedTransfers();
+  const query = useQuery<ActivityItem[]>({
     queryKey: activityKey(walletAddress, 'recent'),
     enabled,
     staleTime: 60_000,
@@ -95,6 +111,13 @@ export function useRecentActivity(limit = 3) {
     queryFn: () => read((items) => items.length >= limit),
     select: (items) => items.slice(0, limit),
   });
+  // Transfers received from other users never reach Pollar's history: merge them in.
+  const merged = useMemo(
+    () => (query.data ? mergeReceivedTransfers(query.data, received).slice(0, limit) : query.data),
+    [query.data, received, limit],
+  );
+  const data = useTermAmounts(merged, walletAddress);
+  return { ...query, data };
 }
 
 /**
@@ -105,7 +128,8 @@ export function useRecentActivity(limit = 3) {
 export function useWalletActivity() {
   const { walletAddress, enabled, read } = useActivitySource();
   const queryClient = useQueryClient();
-  return useQuery<ActivityItem[]>({
+  const received = useReceivedTransfers();
+  const query = useQuery<ActivityItem[]>({
     queryKey: activityKey(walletAddress, 'all'),
     enabled,
     staleTime: 60_000,
@@ -114,4 +138,11 @@ export function useWalletActivity() {
     queryFn: () => read(() => false),
     placeholderData: () => queryClient.getQueryData<ActivityItem[]>(activityKey(walletAddress, 'recent')),
   });
+  // Pollar only knows what this wallet submitted: add the transfers it received.
+  const merged = useMemo(
+    () => (query.data ? mergeReceivedTransfers(query.data, received) : query.data),
+    [query.data, received],
+  );
+  const data = useTermAmounts(merged, walletAddress);
+  return { ...query, data };
 }

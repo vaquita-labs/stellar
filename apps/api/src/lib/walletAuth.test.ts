@@ -12,13 +12,27 @@ vi.mock('@vaquita/db', () => ({
         redeemed.set(data.nonce, data);
         return data;
       }),
+      findUnique: vi.fn(async ({ where }: { where: { nonce: string } }) =>
+        redeemed.has(where.nonce) ? { nonce: where.nonce } : null,
+      ),
       deleteMany: vi.fn(async () => ({ count: 0 })),
     },
   },
 }));
 
-const { buildAuthChallenge, getOptionalSessionWallet, issueSessionToken, verifyAuthChallenge, walletAuthDeps } =
-  await import('./walletAuth');
+const { prisma } = await import('@vaquita/db');
+const {
+  buildAuthChallenge,
+  getOptionalSessionWallet,
+  isSessionTokenRevoked,
+  issueSessionToken,
+  requireSessionWallet,
+  requireWalletSession,
+  resetRevocationCache,
+  revokeSessionToken,
+  verifyAuthChallenge,
+  walletAuthDeps,
+} = await import('./walletAuth');
 // Horizon stays out of unit tests: by default the account is not on the ledger
 // yet, so its master key is its only signer.
 const notOnLedger = async () => null;
@@ -52,6 +66,8 @@ function nonceOf(xdr: string): string {
 
 beforeEach(() => {
   redeemed.clear();
+  resetRevocationCache();
+  vi.restoreAllMocks();
   walletAuthDeps.accountSigners = notOnLedger;
 });
 
@@ -188,17 +204,131 @@ describe('wallet challenge signers', () => {
 describe('optional session wallet', () => {
   const wallet = Keypair.random().publicKey();
 
-  it('names the wallet of a valid bearer token', () => {
+  it('names the wallet of a valid bearer token', async () => {
     const { token } = issueSessionToken(wallet);
-    expect(getOptionalSessionWallet({ headers: { authorization: `Bearer ${token}` } })).toBe(wallet);
+    await expect(getOptionalSessionWallet({ headers: { authorization: `Bearer ${token}` } })).resolves.toBe(wallet);
   });
 
-  it('is null without a token, with a malformed one, or with a forged one', () => {
+  it('is null without a token, with a malformed one, or with a forged one', async () => {
     const { token } = issueSessionToken(wallet);
     const forged = `${token.slice(0, -2)}xx`;
-    expect(getOptionalSessionWallet({ headers: {} })).toBeNull();
-    expect(getOptionalSessionWallet({ headers: { authorization: 'Bearer nope' } })).toBeNull();
-    expect(getOptionalSessionWallet({ headers: { authorization: `Bearer ${forged}` } })).toBeNull();
-    expect(getOptionalSessionWallet({ headers: { authorization: token } })).toBeNull();
+    await expect(getOptionalSessionWallet({ headers: {} })).resolves.toBeNull();
+    await expect(getOptionalSessionWallet({ headers: { authorization: 'Bearer nope' } })).resolves.toBeNull();
+    await expect(getOptionalSessionWallet({ headers: { authorization: `Bearer ${forged}` } })).resolves.toBeNull();
+    await expect(getOptionalSessionWallet({ headers: { authorization: token } })).resolves.toBeNull();
+  });
+});
+
+describe('session revocation (logout)', () => {
+  const wallet = Keypair.random().publicKey();
+
+  // Runs a middleware the way Express does and reports what it did.
+  async function run(mw: unknown, token: string | null, params: Record<string, string> = {}) {
+    const res = {
+      locals: {} as Record<string, unknown>,
+      statusCode: 0,
+      status(code: number) {
+        this.statusCode = code;
+        return this;
+      },
+      json() {
+        return this;
+      },
+      send() {
+        return this;
+      },
+    };
+    const req = {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      params,
+      log: { warn: vi.fn(), info: vi.fn() },
+    };
+    let nextCalled = false;
+    await (mw as (...a: unknown[]) => unknown)(req, res, () => {
+      nextCalled = true;
+    });
+    return { nextCalled, res };
+  }
+
+  // A second, distinct token for the same wallet (iat differs, so mint across a tick).
+  function secondToken(): string {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 5_000);
+    try {
+      return issueSessionToken(wallet).token;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('accepts a live token that was never revoked', async () => {
+    const { token } = issueSessionToken(wallet);
+    expect(await isSessionTokenRevoked(token)).toBe(false);
+    expect((await run(requireSessionWallet, token)).nextCalled).toBe(true);
+    expect((await run(requireWalletSession, token, { walletAddress: wallet })).nextCalled).toBe(true);
+  });
+
+  it('rejects the token with 401 after it is revoked, on every middleware', async () => {
+    const { token } = issueSessionToken(wallet);
+    await revokeSessionToken(token);
+    const [key] = [...redeemed.keys()];
+    expect(key).toMatch(/^rv:/);
+    expect(key!.length).toBeLessThanOrEqual(32);
+    expect(redeemed.get(key!)?.walletAddress).toBe(wallet);
+
+    const a = await run(requireSessionWallet, token);
+    expect(a.nextCalled).toBe(false);
+    expect(a.res.statusCode).toBe(401);
+    const b = await run(requireWalletSession, token, { walletAddress: wallet });
+    expect(b.nextCalled).toBe(false);
+    expect(b.res.statusCode).toBe(401);
+    await expect(getOptionalSessionWallet({ headers: { authorization: `Bearer ${token}` } })).resolves.toBeNull();
+  });
+
+  it('is seen by another process: no cache, the row is in the shared table', async () => {
+    const { token } = issueSessionToken(wallet);
+    await revokeSessionToken(token);
+    resetRevocationCache();
+    expect(await isSessionTokenRevoked(token)).toBe(true);
+  });
+
+  it('keeps another token of the same wallet working', async () => {
+    const { token: first } = issueSessionToken(wallet);
+    const second = secondToken();
+    expect(second).not.toBe(first);
+    await revokeSessionToken(first);
+    expect((await run(requireSessionWallet, second)).nextCalled).toBe(true);
+    expect((await run(requireSessionWallet, first)).res.statusCode).toBe(401);
+  });
+
+  it('treats revoking twice as success', async () => {
+    const { token } = issueSessionToken(wallet);
+    await revokeSessionToken(token);
+    await expect(revokeSessionToken(token)).resolves.toBeUndefined();
+  });
+
+  it('does nothing, and does not throw, for garbage or forged tokens', async () => {
+    const { token } = issueSessionToken(wallet);
+    await expect(revokeSessionToken('garbage')).resolves.toBeUndefined();
+    await expect(revokeSessionToken(null)).resolves.toBeUndefined();
+    await expect(revokeSessionToken(`${token.slice(0, -2)}xx`)).resolves.toBeUndefined();
+    expect(redeemed.size).toBe(0);
+  });
+
+  it('fails open when the revocation lookup throws', async () => {
+    const { token } = issueSessionToken(wallet);
+    vi.mocked(prisma.authChallengeNonce.findUnique).mockRejectedValueOnce(new Error('db down'));
+    expect(await isSessionTokenRevoked(token)).toBe(false);
+    vi.mocked(prisma.authChallengeNonce.findUnique).mockRejectedValueOnce(new Error('db down'));
+    expect((await run(requireSessionWallet, token)).nextCalled).toBe(true);
+  });
+
+  it('caches "not revoked" briefly, so a request costs one lookup', async () => {
+    const { token } = issueSessionToken(wallet);
+    const spy = vi.mocked(prisma.authChallengeNonce.findUnique);
+    spy.mockClear();
+    await isSessionTokenRevoked(token);
+    await isSessionTokenRevoked(token);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

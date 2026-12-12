@@ -6,7 +6,7 @@ import { isTxPendingError } from '@/networks/stellar/pollarError';
 import { recordWalletTransferInBackground } from '@/networks/pollar/walletTransfersApi';
 import { awaitUsdcCredit, readUsdcBalance, resolveMemo, sponsoredUsdcPayment } from '@/networks/stellar/blendDirect';
 import { formatBaseUnits } from '@/networks/stellar/vaultQueries';
-import { payableAmount, withdrawRequestAmount } from '@/networks/stellar/withdrawAmounts';
+import { payableAmount } from '@/networks/stellar/withdrawAmounts';
 import { passiveWithdraw } from '@/networks/stellar/vaultDirect';
 import type { PendingWithdrawPayment } from '@/networks/stellar/withdrawError';
 import { WithdrawPaymentError } from '@/networks/stellar/withdrawError';
@@ -329,9 +329,9 @@ export function DepositPanel({ inline = false }: { inline?: boolean } = {}) {
             // menos. Se lee antes de mover nada para poder restar después.
             const balanceBefore = toSelf ? 0 : await readUsdcBalance(walletAddress, token.decimals);
 
-            const withdrawStr = withdrawRequestAmount(amountStr, token.decimals, {
-              hasPaymentLeg: !toSelf && !withdrawAll,
-            });
+            // Exactly what the user approved: the vault layer picks the shares
+            // whose simulated credit covers it, so nothing extra leaves savings.
+            const withdrawStr = amountStr;
 
             // Salto 1 (o único): Blend → la wallet del usuario. `withdrawAll`
             // saca la posición entera vía el sentinel i128.

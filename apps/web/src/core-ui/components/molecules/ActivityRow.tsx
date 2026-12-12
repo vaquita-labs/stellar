@@ -1,6 +1,6 @@
 'use client';
 
-import type { ActivityItem } from '@/core-ui/helpers/activity';
+import { type ActivityItem, readableSummary } from '@/core-ui/helpers/activity';
 import { formatTokenCompact } from '@/core-ui/helpers/numbers';
 import { useNicknamesByAddress } from '@/core-ui/hooks/profile/useNicknamesByAddress';
 import { useMemo } from 'react';
@@ -24,8 +24,9 @@ export function useCounterpartyName(item: ActivityItem | null | undefined): stri
 /**
  * How a movement read from the wallet's history is told to the user: its
  * icon, its name, the line under it and the sign of its amount. Money that
- * comes back to the wallet is green with a plus; money that leaves it carries
- * a minus. One place for it, so the home, the Transactions list and a
+ * comes back is green with a plus; money that leaves for someone else carries a
+ * minus. Money the user moves into their own savings or a term is still theirs,
+ * so it carries no sign. One place for it, so the home, the Transactions list and a
  * movement's own page say the same thing.
  */
 export function useActivityMeta() {
@@ -36,7 +37,7 @@ export function useActivityMeta() {
     flexibleIn: {
       icon: FiTrendingUp,
       label: t('dashboard.activity.flexibleIn', 'Added to savings'),
-      sign: '-',
+      sign: '',
       box: 'bg-primary/30',
     },
     flexibleOut: {
@@ -45,7 +46,7 @@ export function useActivityMeta() {
       sign: '+',
       box: 'bg-success/25',
     },
-    lockedIn: { icon: FiPocket, label: t('dashboard.activity.lockedIn', 'Invested for a term'), sign: '-', box: 'bg-primary/30' },
+    lockedIn: { icon: FiPocket, label: t('dashboard.activity.lockedIn', 'Invested for a term'), sign: '', box: 'bg-primary/30' },
     lockedOut: { icon: FiPocket, label: t('dashboard.activity.lockedOut', 'Withdrawn from a term'), sign: '+', box: 'bg-success/25' },
     badge: { icon: FiAward, label: t('dashboard.activity.badge', 'Badge claimed'), sign: '', box: 'bg-[#FFF7E6]' },
     trust: { icon: FiCheckCircle, label: t('dashboard.activity.trust', 'Asset enabled'), sign: '', box: 'bg-[#FFF7E6]' },
@@ -58,15 +59,16 @@ export function useActivityMeta() {
     if (item.kind === 'flexibleIn' || item.kind === 'lockedIn') return t('dashboard.activity.fromWallet', 'From your wallet');
     if (item.kind === 'flexibleOut' || item.kind === 'lockedOut') return t('dashboard.activity.toWallet', 'To your wallet');
     if (item.kind === 'badge') return t('dashboard.activity.badges', 'Badges');
-    if (item.kind === 'trust') return item.asset ?? item.summary;
-    return item.summary;
+    if (item.kind === 'trust') return item.asset ?? readableSummary(item.summary) ?? '';
+    // Never the operation's technical name: an unknown operation is told by its title alone.
+    return readableSummary(item.summary) ?? '';
   };
   /** `who`: the counterparty's name from `useCounterpartyName`, else its short address. */
   return (item: ActivityItem, who?: string | null) => {
     const meta = META[item.kind];
     return {
       Icon: meta.icon,
-      title: item.kind === 'other' ? item.summary : meta.label,
+      title: item.kind === 'other' ? (readableSummary(item.summary) ?? meta.label) : meta.label,
       subtitle: subtitleOf(item, who ?? item.counterparty ?? ''),
       sign: meta.sign,
       box: meta.box,

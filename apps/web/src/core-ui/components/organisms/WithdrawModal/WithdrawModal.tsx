@@ -6,11 +6,13 @@ import {
   floorAmount,
   formatTokenPrecise,
   formatUsdPrecise,
+  MIN_IDLE_USDC,
   MIN_USDC,
   MONEY_INPUT_DECIMALS,
 } from '@/core-ui/helpers/numbers';
 import { useLivePassiveUsdc, usePassiveLabel, usePassiveMigration, usePositionsChip } from '@/core-ui/hooks';
 import { useUsdcTrustline } from '@/core-ui/hooks/useUsdcTrustline';
+import { useWalletUsdc } from '@/core-ui/hooks/useWalletUsdc';
 import { blendConfigForToken } from '@/networks/stellar/blendDirect';
 import { isTxPendingError } from '@/networks/stellar/pollarError';
 import { isWithdrawPaymentError } from '@/networks/stellar/withdrawError';
@@ -33,6 +35,7 @@ import { ErrorNotice } from '../../molecules/ErrorNotice';
 import { AddNicknameForm } from './AddNicknameForm';
 import { AddWalletForm } from './AddWalletForm';
 import { WalletRow } from './WalletRow';
+import { partitionSavedWallets, showNoWalletsNotice } from './savedWalletLists';
 import { WithdrawModalProps, WithdrawProgressStep, WithdrawStep } from './types';
 import { PressableButton } from '../../molecules/PressableButton';
 import { ProcessingSteps } from '../../molecules/ProcessingSteps';
@@ -74,6 +77,8 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
   // (funds migrated out of Blend), else the legacy Blend position. The withdraw
   // action itself routes accordingly via passiveWithdraw.
   const { live: primaryLiveUsdc, vaultOn } = useLivePassiveUsdc(walletAddress);
+  // USDC sitting in the wallet itself: shown for information only, never part of `available`.
+  const walletUsdc = useWalletUsdc();
   const positionsChip = usePositionsChip();
   const passiveLabel = usePassiveLabel();
   // Leftover legacy Blend balance (should be 0 after migration): surfaced with its
@@ -174,7 +179,7 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
   const savedAddresses = useMemo(() => savedWallets.map((w) => w.address), [savedWallets]);
   const { nicknames, avatars, isLoading: nicknamesLoading } = useNicknamesByAddress(savedAddresses);
 
-  const usernameWallets = savedWallets.filter((w) => !!nicknames.get(w.address));
+  const { usernameWallets, addressWallets } = partitionSavedWallets(savedWallets, nicknames);
   // Con más de `USERNAME_VISIBLE_ROWS` guardados la lista deja de crecer: pasa
   // a una caja de alto fijo con scroll y aparece el buscador. Se busca por el
   // nickname de ahora y también por la dirección, que es lo otro que la fila
@@ -189,7 +194,6 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
             w.address.toLowerCase().includes(usernameNeedle),
         )
       : usernameWallets;
-  const addressWallets = savedWallets.filter((w) => nicknames.get(w.address) === null);
 
   // El nombre que se muestra: el nickname de ahora si la dirección es de un
   // usuario, y si no el label que guardó el usuario (único nombre que va a
@@ -263,6 +267,21 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
       setActiveStep(null);
     }
   }, [open]);
+
+  // Lo que se eligió bajo un método no vale para otro: volver a "Elegir método"
+  // y entrar por uno distinto no puede heredar el destino, el monto ni el error
+  // del anterior (Vaquitag → Atrás → Wallet abría el monto con el vaquitag).
+  // Se limpia al volver al selector y al elegir método, así cualquier camino
+  // que cambie de método arranca limpio. La preselección de abajo vuelve a
+  // elegir la primera wallet guardada si el método es Wallet.
+  const resetMethodSelection = () => {
+    setSelectedWalletId(null);
+    setUsernameQuery('');
+    setAmount('');
+    setError(null);
+    setOverBalance(false);
+    setIsMax(false);
+  };
 
   // Preselección (social): la primera wallet guardada, salvo que ya haya
   // elegido. Mandarle a un usuario queda afuera: ahí el destino es una persona
@@ -372,6 +391,7 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
         variant="white"
         size="row"
         onClick={() => {
+          resetMethodSelection();
           setDestinationKind('wallet');
           setStep('amount');
         }}
@@ -398,6 +418,7 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
         variant="white"
         size="row"
         onClick={() => {
+          resetMethodSelection();
           setDestinationKind('username');
           setUsernameOrigin('method');
           setStep('username');
@@ -415,6 +436,7 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
   );
 
   // --- Paso: monto -----------------------------------------------------------
+  const hasIdleWallet = walletUsdc !== null && walletUsdc > MIN_IDLE_USDC;
   const minimumHint = t('withdraw.minWithdraw', 'Minimum withdrawal: {{amount}} USDC.', {
     amount: formatTokenPrecise(MIN_USDC, 2),
   });
@@ -434,11 +456,27 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
       // depende de esta bandera, no del monto tecleado.
       onMax={() => setIsMax(true)}
       error={
-        overBalance ? t('withdraw.exceedsBalance', "That's more than you have available.") : belowMinimum ? minimumHint : null
+        overBalance
+          ? hasIdleWallet
+            ? t(
+                'withdraw.exceedsBalanceWallet',
+                "That's more than you have in savings. The money in your wallet can't be sent from here.",
+              )
+            : t('withdraw.exceedsBalance', "That's more than you have available.")
+          : belowMinimum
+            ? minimumHint
+            : null
       }
       onErrorClear={() => setOverBalance(false)}
       hint={minimumHint}
     >
+      {hasIdleWallet && (
+        <p className="text-center text-xs text-gray-500">
+          {t('withdraw.inWallet', '{{amount}} in your wallet, outside your savings', {
+            amount: formatUsdPrecise(walletUsdc ?? 0, 2),
+          })}
+        </p>
+      )}
       {showBlendLeftover && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-black/15 bg-black/5 px-3 py-2">
           <span className="text-sm text-gray-600">
@@ -569,9 +607,42 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
         />
       ))}
 
-      {(walletsLoading || nicknamesLoading) && addressWallets.length === 0 ? walletSkeleton : null}
+      {/* Los vaquitags guardados son las mismas filas de la tabla; acá se
+          listan también para que quien solo tiene uno guardado no vea un vacío
+          y no choque con el "ya guardada" al volver a agregar esa dirección.
+          Elegir uno desde Wallet manda por el mismo camino que desde Vaquitag:
+          el destino sale de `selectedWallet` y `onSubmit` recibe la dirección. */}
+      {usernameWallets.length > 0 ? (
+        <>
+          <p className="text-xs font-bold text-gray-500 pt-2">{t('withdraw.savedAsUsername', 'Saved as vaquitag')}</p>
+          {usernameWallets.map((w) => (
+            <WalletRow
+              key={w.id}
+              wallet={w}
+              displayLabel={labelFor(w)}
+              isUser
+              avatarConfig={avatars.get(w.address)}
+              selected={w.id === selectedWalletId}
+              deleting={deleteWallet.isPending && pendingDeleteId === w.id}
+              onSelect={() => {
+                setSelectedWalletId(w.id);
+                setStep('amount');
+              }}
+              onDelete={() => handleDeleteWallet(w.id)}
+            />
+          ))}
+        </>
+      ) : null}
 
-      {addressWallets.length === 0 && !walletsLoading && !nicknamesLoading ? (
+      {(walletsLoading || nicknamesLoading) && addressWallets.length === 0 && usernameWallets.length === 0
+        ? walletSkeleton
+        : null}
+
+      {showNoWalletsNotice({
+        addressCount: addressWallets.length,
+        usernameCount: usernameWallets.length,
+        loading: walletsLoading || nicknamesLoading,
+      }) ? (
         <p className="text-sm text-gray-500 text-center py-4">{t('withdraw.noWallets', 'You have no saved wallets yet')}</p>
       ) : null}
 
@@ -894,7 +965,14 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
       isDismissable={step === 'method'}
       // Durante la transacción tampoco se puede cerrar ni volver atrás.
       hideClose={step === 'processing'}
-      onBack={backTarget ? () => setStep(backTarget) : undefined}
+      onBack={
+        backTarget
+          ? () => {
+              if (backTarget === 'method') resetMethodSelection();
+              setStep(backTarget);
+            }
+          : undefined
+      }
       bodyClassName={'flex flex-col gap-3 ' + (footer ? 'pb-2' : 'pb-6')}
       footer={footer}
     >
