@@ -71,6 +71,33 @@ export function clearWalletSession(): void {
   window.localStorage.removeItem(STORAGE_KEY);
 }
 
+/**
+ * Tells the API to revoke the stored session token (server-side logout).
+ *
+ * Call it on a real, user-initiated sign-out BEFORE the token is cleared. It is
+ * deliberately not part of `clearWalletSession`, which also runs on a 401/403
+ * retry and when the wallet changes. Reads the raw stored token, even one inside
+ * the early-renew margin. Fire-and-forget: never throws and never waits, so a slow
+ * or unreachable API cannot hold up the logout (`keepalive` lets the request
+ * survive the redirect to /login).
+ */
+export function revokeWalletSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const token = (JSON.parse(raw) as Partial<StoredSession>).token;
+    if (!token) return;
+    void fetch(`${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Logging out must never fail because of this.
+  }
+}
+
 /** Fired once a login stored a new token, so reads made without one can refetch. */
 export const WALLET_SESSION_STARTED_EVENT = 'vaquita:wallet-session-started';
 

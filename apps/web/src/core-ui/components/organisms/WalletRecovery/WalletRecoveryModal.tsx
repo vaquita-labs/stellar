@@ -6,7 +6,9 @@ import { Spinner, toast } from '@heroui/react';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { FiFileText, FiKey, FiMail, FiSmartphone } from 'react-icons/fi';
+import { recoveryErrorKind } from '../../../helpers/walletRecoveryError';
 import { useWalletRecoveryStore } from '../../../stores';
 import { AppModal, useModalPresence } from '../../molecules/AppModal';
 import { Notice } from '../../molecules/Notice';
@@ -21,7 +23,17 @@ const INPUT_CLASSES =
   'w-full h-12 px-4 rounded-md bg-white border border-black border-b-2 text-black text-base ' +
   'placeholder:text-gray-400 outline-none focus:border-b-3 transition';
 
-function errorText(err: unknown, language: PollarLanguage): string {
+const RESEND_COOLDOWN_SECONDS = 30;
+
+function errorText(err: unknown, language: PollarLanguage, t: TFunction): string {
+  // Never print the provider's raw `turnkey: … (status=…)`; it stays in the console for support.
+  const kind = recoveryErrorKind(err);
+  if (kind) {
+    console.error('[wallet-recovery] provider error', err);
+    return kind === 'otp-invalid'
+      ? t('walletRecovery.errors.otpInvalid', 'The code is not valid or has expired. Request a new one.')
+      : t('walletRecovery.errors.providerRefused', 'The wallet provider could not complete the request. Please try again.');
+  }
   return (
     cosignRefusalMessage(err, language) ??
     transactionErrorMessage(isPollarApiError(err) ? err.code : null, err instanceof Error ? err.message : null, language)
@@ -120,6 +132,8 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
   const [emailDraft, setEmailDraft] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
+  // Seconds left before another code can be requested (recovery step).
+  const [resendIn, setResendIn] = useState(0);
   const [phrase, setPhrase] = useState<string | null>(null);
   const [exportAccepted, setExportAccepted] = useState(false);
   const [risksAccepted, setRisksAccepted] = useState(false);
@@ -137,7 +151,14 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
     [getClient],
   );
 
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const id = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [resendIn]);
+
   const goTo = (next: View) => {
+    setResendIn(0);
     setActionError(null);
     setCodeSent(false);
     setCode('');
@@ -162,7 +183,7 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
   };
 
   const error = actionError ?? query.error;
-  const errorMessage = error ? errorText(error, language) : null;
+  const errorMessage = error ? errorText(error, language, t) : null;
 
   const recovery = getClient().cosign.recovery;
   const locked = !!state && state.required && !state.configured;
@@ -317,10 +338,13 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
                 void run('recover-send', async () => {
                   await recovery.startEmailRecovery();
                   setCodeSent(true);
+                  setResendIn(RESEND_COOLDOWN_SECONDS);
                 }),
               { variant: 'primary' },
             )
-          : codeForm(
+          : (
+            <>
+              {codeForm(
               'recover-code',
               t('walletRecovery.recover', 'Recover'),
               (value) =>
@@ -328,7 +352,22 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
                   notice: t('walletRecovery.recovered', 'This device is part of your wallet again.'),
                   view: 'overview',
                 }),
-            )}
+              )}
+              {actionButton(
+                'recover-resend',
+                resendIn > 0
+                  ? t('walletRecovery.resendIn', 'Resend code in {{seconds}}s', { seconds: resendIn })
+                  : t('walletRecovery.resend', 'Resend code'),
+                () =>
+                  void run('recover-resend', async () => {
+                    await recovery.startEmailRecovery();
+                    setCode('');
+                    setResendIn(RESEND_COOLDOWN_SECONDS);
+                  }),
+                { variant: 'ghost', disabled: resendIn > 0 },
+              )}
+            </>
+          )}
       </>
     );
   } else if (view === 'email') {

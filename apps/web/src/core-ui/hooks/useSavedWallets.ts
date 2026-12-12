@@ -2,6 +2,7 @@
 
 import { clientEnv } from '@/core-ui/config/clientEnv';
 import { useConfigStore } from '@/core-ui/stores';
+import { SavedWalletApiError } from '@/core-ui/helpers/apiErrorMessages';
 import { authFetch } from '@/networks/stellar/walletSession';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -31,7 +32,11 @@ const savedWalletsKey = (walletAddress?: string | null) => ['saved-wallets', wal
 async function unwrap<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body?.status !== 'success') {
-    throw new Error(body?.message || 'Request failed');
+    throw new SavedWalletApiError(
+      body?.message || 'Request failed',
+      typeof body?.errors?.code === 'string' ? body.errors.code : null,
+      typeof body?.errors?.existingLabel === 'string' ? body.errors.existingLabel : null,
+    );
   }
   return body.data as T;
 }

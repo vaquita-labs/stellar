@@ -35,7 +35,7 @@ import {
   verifyDepositTransactionForRow,
   verifyWithdrawTransactionForRow,
 } from '@vaquita/shared';
-import { isValidWalletAddress } from '../../lib/walletAuth';
+import { isValidWalletAddress, requireWalletSession } from '../../lib/walletAuth';
 import { refreshWalletBalanceAfterEvent } from '../../lib/walletBalanceRefresh';
 
 const TX_HASH_RE = /^[0-9a-f]{64}$/i;
@@ -56,6 +56,10 @@ function poolErrorResponse(res: Response, err: unknown): ReturnType<typeof res.j
 }
 
 const router = Router();
+
+// `requireWalletSession` is typed for a `{ walletAddress }`-only route; these
+// routes also carry `:networkName`, so widen its params type to match.
+const walletSession = requireWalletSession as unknown as RequestHandler<{ networkName: string; walletAddress: string }>;
 
 const asyncHandler = <
   P = any,
@@ -350,7 +354,7 @@ router.post('/reconcile-transaction', asyncHandler(async (req, res) => {
   return sendSuccess(res, outcome, 'success reconciled');
 }));
 
-router.get('/network/:networkName/wallet/:walletAddress', asyncHandler(async (req, res) => {
+router.get('/network/:networkName/wallet/:walletAddress', walletSession, asyncHandler(async (req, res) => {
   const { networkName, walletAddress } = req.params;
   req.log.info({ networkName, walletAddress }, 'GET /deposit/network/:networkName/wallet/:walletAddress');
 
@@ -454,7 +458,7 @@ router.get('/network/:networkName/token/:tokenSymbol/vault/apy', asyncHandler(as
   return sendSuccess(res, await getVaultApy(networkData, tokenNetworkData), '');
 }));
 
-router.get('/network/:networkName/wallet/:walletAddress/complete', asyncHandler(async (req, res) => {
+router.get('/network/:networkName/wallet/:walletAddress/complete', walletSession, asyncHandler(async (req, res) => {
   const { networkName, walletAddress } = req.params;
   req.log.info({ networkName, walletAddress }, 'GET /deposit/.../complete');
 

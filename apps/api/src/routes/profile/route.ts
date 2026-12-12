@@ -93,7 +93,7 @@ router.get('/wallet/:walletAddress/data', async (req, res) => {
   // Only the owner (session token for this very wallet) gets the private
   // fields — email, full name, preferences, language. Anyone else, including
   // the owner before the token exists, gets the public subset.
-  if (getOptionalSessionWallet(req) !== walletAddress) {
+  if ((await getOptionalSessionWallet(req)) !== walletAddress) {
     return sendSuccess(res, toPublicProfileResponseDTO(networkName, profileData, legalAcceptedVersion));
   }
   // El `id` va sólo acá y no en el mapper: éste es el endpoint del perfil
@@ -416,6 +416,16 @@ router.post('/wallet/:walletAddress/nickname', requireWalletSession, async (req,
 // still persisted and only the email reports an error (and vice versa). The
 // response carries a per-field `{ saved, error }` so the UI can show a friendly
 // message next to whichever field failed.
+export type ProfileFieldErrorCode =
+  | 'nickname_required'
+  | 'nickname_invalid_format'
+  | 'nickname_not_allowed'
+  | 'nickname_taken'
+  | 'email_required'
+  | 'email_too_long'
+  | 'invalid_email'
+  | 'email_taken';
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 router.patch('/wallet/:walletAddress/profile', requireWalletSession, async (req, res) => {
@@ -436,9 +446,15 @@ router.patch('/wallet/:walletAddress/profile', requireWalletSession, async (req,
     return sendError(res, errorMessage, errors, 404);
   }
 
+  // `code` is the stable machine-readable reason (the web translates it); `error`
+  // stays as English text for older clients.
   const result = {
-    nickname: { saved: false, error: null as string | null },
-    email: { saved: false, error: null as string | null },
+    nickname: { saved: false, error: null as string | null, code: null as ProfileFieldErrorCode | null },
+    email: { saved: false, error: null as string | null, code: null as ProfileFieldErrorCode | null },
+  };
+  const fail = (field: 'nickname' | 'email', code: ProfileFieldErrorCode, error: string) => {
+    result[field].error = error;
+    result[field].code = code;
   };
   const data: { nickname?: string; email?: string } = {};
 
@@ -447,12 +463,12 @@ router.patch('/wallet/:walletAddress/profile', requireWalletSession, async (req,
     // Always stored lowercase so "JUAN", "Juan" and "juan" are the same user.
     const nickname = String(body.nickname).trim().toLowerCase();
     if (!nickname) {
-      result.nickname.error = 'Please enter a nickname.';
+      fail('nickname', 'nickname_required', 'Please enter a nickname.');
     } else if (!isNewNicknameFormatValid(nickname)) {
-      result.nickname.error = 'Vaquitags must be 3-15 lowercase letters or numbers.';
+      fail('nickname', 'nickname_invalid_format', 'Vaquitags must be 3-15 lowercase letters or numbers.');
     } else if (!isNicknameAllowed(nickname)) {
       req.log.warn({ walletAddress, nickname }, 'Nickname rejected by name policy (reserved or moderated)');
-      result.nickname.error = 'That nickname is not allowed.';
+      fail('nickname', 'nickname_not_allowed', 'That nickname is not allowed.');
     } else {
       // Case-insensitive match so "Juan", "JUAN" and "juan" can't coexist as separate users.
       const taken = await prisma.profile.findFirst({
@@ -462,7 +478,7 @@ router.patch('/wallet/:walletAddress/profile', requireWalletSession, async (req,
       // Same cross-namespace guard as the POST: the tag is the invite code, and
       // a campaign already answering to it would swallow this user's invites.
       if (taken || (await isCampaignCodeTaken(nickname))) {
-        result.nickname.error = 'That nickname is already taken. Please choose another one.';
+        fail('nickname', 'nickname_taken', 'That nickname is already taken. Please choose another one.');
       } else {
         data.nickname = nickname;
       }
@@ -473,11 +489,11 @@ router.patch('/wallet/:walletAddress/profile', requireWalletSession, async (req,
   if (hasEmail) {
     const email = String(body.email).trim();
     if (!email) {
-      result.email.error = 'Please enter an email address.';
+      fail('email', 'email_required', 'Please enter an email address.');
     } else if (email.length > 100) {
-      result.email.error = 'That email is too long (max 100 characters).';
+      fail('email', 'email_too_long', 'That email is too long (max 100 characters).');
     } else if (!EMAIL_REGEX.test(email)) {
-      result.email.error = 'Please enter a valid email address.';
+      fail('email', 'invalid_email', 'Please enter a valid email address.');
     } else {
       // Case-insensitive match so Foo@x.com can't shadow foo@x.com on another account.
       const taken = await prisma.profile.findFirst({
@@ -489,7 +505,7 @@ router.patch('/wallet/:walletAddress/profile', requireWalletSession, async (req,
         select: { id: true },
       });
       if (taken) {
-        result.email.error = 'That email is already registered to another account.';
+        fail('email', 'email_taken', 'That email is already registered to another account.');
       } else {
         data.email = email;
       }

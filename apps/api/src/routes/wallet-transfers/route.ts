@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getTokenBySymbol,
   isSelfTransfer,
+  listReceivedWalletTransfers,
   notifyTransferReceived,
   prismaWalletTransferRepository,
   recordWalletTransfer,
@@ -39,6 +40,21 @@ import { refreshWalletBalanceAfterEvent } from '../../lib/walletBalanceRefresh';
 const router = Router();
 
 const DEFAULT_TOKEN_SYMBOL = 'USDC';
+
+/**
+ * The transfers other wallets sent to the session wallet. Pollar's history only
+ * holds what the wallet itself submitted, so this is the receiving side of a
+ * peer-to-peer payment. Registered before any param route.
+ */
+router.get('/received', requireSessionWallet, async (req, res) => {
+  const walletAddress = getSessionWallet(res);
+  const { data, error } = await listReceivedWalletTransfers(prismaWalletTransferRepository, walletAddress);
+  if (error) {
+    req.log.error({ err: error, walletAddress }, 'Failed to list received wallet transfers');
+    return sendError(res, 'Failed to list received transfers', error, 500);
+  }
+  return sendSuccess(res, { transfers: data }, 'received transfers');
+});
 
 router.post('/', requireSessionWallet, async (req, res) => {
   const walletAddress = getSessionWallet(res);

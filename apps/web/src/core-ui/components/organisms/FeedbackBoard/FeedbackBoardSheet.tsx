@@ -7,11 +7,11 @@ import { FiChevronUp, FiPlus } from 'react-icons/fi';
 import {
   FeedbackBoardEntry,
   FeedbackSort,
-  feedbackAttachmentUrl,
   useFeedbackBoard,
   useToggleFeedbackVote,
 } from '../../../hooks/useFeedbackBoard';
 import { FeedbackKind } from '../../../hooks/useSubmitFeedback';
+import { FeedbackAttachmentImage } from './FeedbackAttachmentImage';
 import { AppModal } from '../../molecules/AppModal';
 import { PressableButton } from '../../molecules/PressableButton';
 
@@ -152,8 +152,7 @@ export function FeedbackBoardSheet({ open, onOpenChange, initialKind = 'bug', on
             aria-label={t('board.openImage', 'Open image')}
             className={`${size} shrink-0 overflow-hidden rounded-md border border-black/10`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- lo sirve la API, no pasa por el optimizador */}
-            <img src={feedbackAttachmentUrl(id)} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <FeedbackAttachmentImage id={id} className="h-full w-full object-cover" />
           </button>
         ))}
       </div>
@@ -279,9 +278,8 @@ export function FeedbackBoardSheet({ open, onOpenChange, initialKind = 'bug', on
         >
           {/* object-contain y no cover: la captura es la prueba del bug, recortarla
             para que llene la caja es justo lo que no se puede hacer. */}
-          {/* eslint-disable-next-line @next/next/no-img-element -- lo sirve la API, no pasa por el optimizador */}
-          <img
-            src={feedbackAttachmentUrl(preview)}
+          <FeedbackAttachmentImage
+            id={preview}
             alt={t('board.imageTitle', 'Screenshot')}
             className="max-h-full max-w-full object-contain"
           />

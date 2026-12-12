@@ -6,11 +6,13 @@ import {
   floorAmount,
   formatTokenPrecise,
   formatUsdPrecise,
+  MIN_IDLE_USDC,
   MIN_USDC,
   MONEY_INPUT_DECIMALS,
 } from '@/core-ui/helpers/numbers';
 import { useLivePassiveUsdc, usePassiveLabel, usePassiveMigration, usePositionsChip } from '@/core-ui/hooks';
 import { useUsdcTrustline } from '@/core-ui/hooks/useUsdcTrustline';
+import { useWalletUsdc } from '@/core-ui/hooks/useWalletUsdc';
 import { blendConfigForToken } from '@/networks/stellar/blendDirect';
 import { isTxPendingError } from '@/networks/stellar/pollarError';
 import { isWithdrawPaymentError } from '@/networks/stellar/withdrawError';
@@ -74,6 +76,8 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
   // (funds migrated out of Blend), else the legacy Blend position. The withdraw
   // action itself routes accordingly via passiveWithdraw.
   const { live: primaryLiveUsdc, vaultOn } = useLivePassiveUsdc(walletAddress);
+  // USDC sitting in the wallet itself: shown for information only, never part of `available`.
+  const walletUsdc = useWalletUsdc();
   const positionsChip = usePositionsChip();
   const passiveLabel = usePassiveLabel();
   // Leftover legacy Blend balance (should be 0 after migration): surfaced with its
@@ -439,6 +443,11 @@ export function WithdrawModal({ open, onOpenChange, onSubmit, onOfframp, onResum
       onErrorClear={() => setOverBalance(false)}
       hint={minimumHint}
     >
+      {walletUsdc !== null && walletUsdc > MIN_IDLE_USDC && (
+        <p className="text-center text-xs text-gray-500">
+          {t('withdraw.inWallet', 'In your wallet')}: {formatUsdPrecise(walletUsdc, 2)}
+        </p>
+      )}
       {showBlendLeftover && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-black/15 bg-black/5 px-3 py-2">
           <span className="text-sm text-gray-600">

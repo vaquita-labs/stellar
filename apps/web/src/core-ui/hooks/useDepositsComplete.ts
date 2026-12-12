@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { authFetch } from '@/networks/stellar/walletSession';
 import { LIVE_QUERY_OPTIONS } from '../config/queryFreshness';
 import { clientEnv } from '../config/clientEnv';
 import { useConfigStore } from '../stores';
@@ -13,8 +14,10 @@ export const useDepositsComplete = (_walletAddress?: string) => {
     queryKey: ['deposit', 'network', network?.networkName, 'wallet', walletAddress, 'complete'],
     queryFn: async () => {
       try {
-        const response = await fetch(
+        const response = await authFetch(
           `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/deposit/network/${network?.networkName}/wallet/${walletAddress}/complete`,
+          { method: 'GET' },
+          walletAddress!,
         );
 
         // Es plata: un 5xx tiene que fallar, no resolver vacío. `fetch` solo

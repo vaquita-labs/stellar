@@ -331,22 +331,25 @@ export function decodeAttachment(
 }
 
 /**
- * The bytes of one attachment, for the public endpoint that serves it. Null
- * when the id is unknown OR its report is not public.
+ * The bytes of one attachment, for the in-app endpoint that serves it. Null
+ * when the id is unknown, its report is not public, OR the report was not filed
+ * by `walletAddress`.
  *
- * The join to the post is the point. That endpoint is unauthenticated — an
- * `<img src>` cannot carry a session header — so without this it hands the
- * bytes to anyone holding the id, including the id of a picture the model
- * flagged or an admin took down. Filtering here is what makes a rejection
- * actually remove the image rather than only unlist it.
+ * Attachments are private to the author: they are bank receipts and similar,
+ * full of personal data. Only the wallet that filed the report may read them,
+ * and "someone else's" is indistinguishable from "does not exist" so ids of
+ * other people's images are never confirmed.
  *
  * The admin screen needs the opposite behaviour and has its own route
  * (apps/admin/src/app/api/admin/feedback/attachments/[id]) that reads the row
  * directly, behind the passcode.
  */
-export const getFeedbackAttachment = async (id: string): Promise<{ contentType: string; data: Buffer } | null> => {
+export const getFeedbackAttachment = async (
+  id: string,
+  walletAddress: string,
+): Promise<{ contentType: string; data: Buffer } | null> => {
   const row = await prisma.feedbackAttachment.findFirst({
-    where: { id, post: { deletedAt: null, moderationStatus: 'approved' } },
+    where: { id, post: { walletAddress, deletedAt: null, moderationStatus: 'approved' } },
     select: { contentType: true, data: true },
   });
   if (!row) return null;
@@ -474,8 +477,13 @@ export const listFeedbackBoard = async ({
   });
 
   const ids = posts.map((p) => p.id);
+  // Attachments are private to the author (receipts, account numbers): ids are
+  // only looked up for the viewer's own posts so nobody else's ever leave here.
+  const ownIds = posts
+    .filter((p) => viewerProfileId !== null && p.profileId === viewerProfileId)
+    .map((p) => p.id);
   const [attachments, myVotes] = await Promise.all([
-    listAttachmentIdsByPost(ids),
+    listAttachmentIdsByPost(ownIds),
     viewerProfileId === null
       ? Promise.resolve([] as { postId: string }[])
       : prisma.feedbackVote.findMany({

@@ -69,7 +69,27 @@ export interface WalletTransferRepository {
    * {@link RecordWalletTransferInput}.
    */
   findProfileIdByWalletAddress(walletAddress: string): Promise<number | null>;
+  /**
+   * Live transfers addressed to a wallet, newest first, each with the sender's
+   * nickname when the sender is a Vaquita profile. `limit` caps the rows.
+   */
+  listReceived(walletAddress: string, limit: number): Promise<ReceivedWalletTransfer[]>;
 }
+
+/** A transfer as its receiver sees it. */
+export interface ReceivedWalletTransfer {
+  id: string;
+  /** Human units (USDC). */
+  amount: number;
+  senderAddress: string;
+  /** The sender's vaquitag, or null when the sender is not a (live) profile. */
+  senderNickname: string | null;
+  transactionHash: string;
+  /** Epoch ms. */
+  confirmedAt: number;
+}
+
+export const RECEIVED_TRANSFERS_LIMIT = 200;
 
 export interface RecordWalletTransferInput {
   /** Always the session's: the body never names a sender. */
@@ -145,5 +165,21 @@ export async function recordWalletTransfer(
     }
   } catch (error) {
     return { data: null, error: error as Error };
+  }
+}
+
+/**
+ * The transfers a wallet has received, newest first. Rows are written only
+ * after the chain accepted the payment, so every one is a confirmed transfer.
+ */
+export async function listReceivedWalletTransfers(
+  repository: WalletTransferRepository,
+  walletAddress: string,
+  limit: number = RECEIVED_TRANSFERS_LIMIT,
+): Promise<ServiceResult<ReceivedWalletTransfer[]>> {
+  try {
+    return { data: await repository.listReceived(walletAddress, limit), error: null };
+  } catch (error) {
+    return { data: [], error: error as Error };
   }
 }

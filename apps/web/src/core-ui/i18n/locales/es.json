@@ -1441,7 +1441,18 @@
       "testingOnly": "Solo pruebas",
       "title": "Editar perfil",
       "tutorialCompleted": "Tutorial completado",
-      "tutorialCompletedDesc": "Marca el tutorial de la app como completado."
+      "tutorialCompletedDesc": "Marca el tutorial de la app como completado.",
+      "errors": {
+        "nickname_required": "Escribe un vaquitag.",
+        "nickname_invalid_format": "El vaquitag debe tener entre 3 y 15 caracteres: solo minúsculas y números.",
+        "nickname_not_allowed": "Ese vaquitag no está permitido.",
+        "nickname_taken": "Ese vaquitag ya está en uso. Elige otro.",
+        "email_required": "Escribe un correo electrónico.",
+        "email_too_long": "El correo es demasiado largo (máx. 100 caracteres).",
+        "invalid_email": "Escribe un correo electrónico válido.",
+        "email_taken": "Ese correo ya está registrado en otra cuenta.",
+        "generic": "No pudimos guardar este campo. Inténtalo de nuevo."
+      }
     },
     "notifications": {
       "items": {
@@ -2409,7 +2420,9 @@
       "title": "Billetera",
       "transferAssets": "Transfiere activos",
       "card": "Tarjeta",
-      "cardSubtitle": "Gasta tus USDC en cualquier lugar"
+      "cardSubtitle": "Gasta tus USDC en cualquier lugar",
+      "cryptoHint": "El puente de USDC y las herramientas on-chain aparecen cuando activas \"{{option}}\" en Preferencias.",
+      "cryptoHintCta": "Ir a Preferencias"
     },
     "profile": {
       "addFriends": "Agregar amigos",
@@ -2727,7 +2740,23 @@
       "networkHint": "Esta dirección tiene que ser de la red {{network}}.",
       "paste": "Pegar",
       "pasteInvalid": "Eso no parece una dirección válida de {{network}}",
-      "save": "Guardar wallet"
+      "save": "Guardar wallet",
+      "errors": {
+        "label_required": "Escribe un nombre.",
+        "label_too_long": "El nombre es demasiado largo (máx. 60 caracteres).",
+        "address_required": "Escribe una dirección.",
+        "address_too_long": "La dirección es demasiado larga.",
+        "address_has_spaces": "La dirección no puede tener espacios.",
+        "memo_too_long": "El memo es demasiado largo (máx. 64 caracteres).",
+        "network_required": "Falta la red.",
+        "network_unsupported": "Esa red no está soportada.",
+        "already_saved": "Ya tienes esta dirección guardada.",
+        "already_saved_vaquitag": "Ya tienes esta dirección guardada como vaquitag {{label}}. La encuentras en la pestaña Vaquitag.",
+        "already_saved_wallet": "Ya tienes esta dirección guardada como \"{{label}}\".",
+        "not_found": "Esa billetera guardada ya no existe.",
+        "profile_not_found": "No encontramos tu perfil. Inténtalo de nuevo.",
+        "generic": "No pudimos guardar esta billetera. Inténtalo de nuevo."
+      }
     },
     "amountLabel": "Monto",
     "available": "Disponible",
@@ -2780,6 +2809,7 @@
       "title": "¡Retiro enviado!"
     },
     "blendLeftover": "En Blend",
+    "inWallet": "En tu billetera",
     "withdrawFromBlend": "Retirar de Blend",
     "withdrawing": "Retirando…",
     "blendBorrow": "Devuelve tu préstamo de Blend primero",
@@ -3118,7 +3148,13 @@
     "emailConfirmed": "Correo confirmado.",
     "deviceAdded": "Dispositivo agregado.",
     "requestSent": "Solicitud enviada. Apruébala desde un dispositivo que ya tenga esta billetera en los próximos 15 minutos.",
-    "recovered": "Este dispositivo vuelve a formar parte de tu billetera."
+    "recovered": "Este dispositivo vuelve a formar parte de tu billetera.",
+    "errors": {
+      "otpInvalid": "El código no es válido o ya caducó. Pide uno nuevo.",
+      "providerRefused": "El proveedor de la billetera no pudo completar la solicitud. Inténtalo de nuevo."
+    },
+    "resend": "Reenviar código",
+    "resendIn": "Reenviar código en {{seconds}}s"
   },
   "cosign": {
     "confirming": "Verificando que llegó a la red…",
@@ -3196,6 +3232,7 @@
   "dashboard": {
     "apy": "{{apy}}% APY",
     "perDay": "{{amount}} por día",
+    "inWallet": "+ {{amount}} en tu billetera",
     "periodAria": "Período",
     "period": {
       "daily": "Diario",

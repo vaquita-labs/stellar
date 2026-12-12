@@ -1,7 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getJson, postJson } from '../api/http';
+import { authFetch } from '@/networks/stellar/walletSession';
+import { clientEnv } from '../config/clientEnv';
 import { VOLATILE_QUERY_OPTIONS } from '../config/queryFreshness';
 import { useConfigStore } from '../stores';
 
@@ -30,13 +31,36 @@ export type NotificationsResponseDTO = {
   unread: number;
 };
 
+/**
+ * The feed and its read mutations are private to the wallet: every call carries
+ * the wallet-session token (`authFetch`). Same `{ data }` envelope and error
+ * semantics as `apiFetch` in `../api/http`.
+ */
+async function walletApi<T>(walletAddress: string, path: string, init: RequestInit = {}): Promise<T | null> {
+  const response = await authFetch(
+    `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/notifications/wallet/${walletAddress}${path}`,
+    init,
+    walletAddress,
+  );
+  const body: { data?: T; message?: string; error?: string } | null = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.message ?? body?.error ?? `Request failed (${response.status})`);
+  return body?.data ?? null;
+}
+
+const postWallet = (walletAddress: string, path: string, body?: unknown) =>
+  walletApi(walletAddress, path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+
 const notificationsQueryKey = (walletAddress: string | null | undefined) => ['notifications', walletAddress];
 
 export const useNotifications = () => {
   const { walletAddress } = useConfigStore();
   return useQuery<NotificationsResponseDTO | null>({
     queryKey: notificationsQueryKey(walletAddress),
-    queryFn: () => getJson<NotificationsResponseDTO>(`/notifications/wallet/${walletAddress}`),
+    queryFn: () => walletApi<NotificationsResponseDTO>(walletAddress!, '', { method: 'GET' }),
     // Notifications are written by the backend, not by this session, so the
     // realtime channel is the only thing that would ever refresh them.
     ...VOLATILE_QUERY_OPTIONS,
@@ -71,7 +95,7 @@ const useReadMutation = (
 export const useMarkNotificationRead = () => {
   const { walletAddress } = useConfigStore();
   return useReadMutation(
-    (id) => postJson(`/notifications/wallet/${walletAddress}/read`, { id }),
+    (id) => postWallet(walletAddress!, '/read', { id }),
     (data, id) => ({
       ...data,
       unread: Math.max(0, data.unread - (data.notifications.some((n) => n.id === id && !n.read) ? 1 : 0)),
@@ -83,7 +107,7 @@ export const useMarkNotificationRead = () => {
 export const useMarkAllNotificationsRead = () => {
   const { walletAddress } = useConfigStore();
   return useReadMutation(
-    () => postJson(`/notifications/wallet/${walletAddress}/read-all`),
+    () => postWallet(walletAddress!, '/read-all'),
     (data) => ({
       ...data,
       unread: 0,

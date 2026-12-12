@@ -1441,7 +1441,18 @@
       "testingOnly": "Testing only",
       "title": "Edit profile",
       "tutorialCompleted": "Tutorial completed",
-      "tutorialCompletedDesc": "Mark the in-app tutorial as done."
+      "tutorialCompletedDesc": "Mark the in-app tutorial as done.",
+      "errors": {
+        "nickname_required": "Please enter a vaquitag.",
+        "nickname_invalid_format": "Vaquitags must be 3-15 lowercase letters or numbers.",
+        "nickname_not_allowed": "That vaquitag is not allowed.",
+        "nickname_taken": "That vaquitag is already taken. Please choose another one.",
+        "email_required": "Please enter an email address.",
+        "email_too_long": "That email is too long (max 100 characters).",
+        "invalid_email": "Please enter a valid email address.",
+        "email_taken": "That email is already registered to another account.",
+        "generic": "We could not save this field. Please try again."
+      }
     },
     "notifications": {
       "items": {
@@ -2409,7 +2420,9 @@
       "title": "Wallet",
       "transferAssets": "Transfer assets",
       "card": "Card",
-      "cardSubtitle": "Spend your USDC anywhere"
+      "cardSubtitle": "Spend your USDC anywhere",
+      "cryptoHint": "The USDC bridge and on-chain tools appear after you turn on \"{{option}}\" in Preferences.",
+      "cryptoHintCta": "Go to Preferences"
     },
     "profile": {
       "addFriends": "Add friends",
@@ -2727,7 +2740,23 @@
       "networkHint": "This address must be on the {{network}} network.",
       "paste": "Paste",
       "pasteInvalid": "That doesn't look like a valid {{network}} address",
-      "save": "Save wallet"
+      "save": "Save wallet",
+      "errors": {
+        "label_required": "Please enter a name.",
+        "label_too_long": "The name is too long (max 60 characters).",
+        "address_required": "Please enter an address.",
+        "address_too_long": "The address is too long.",
+        "address_has_spaces": "The address cannot contain spaces.",
+        "memo_too_long": "The memo is too long (max 64 characters).",
+        "network_required": "A network is required.",
+        "network_unsupported": "That network is not supported.",
+        "already_saved": "You already saved this address.",
+        "already_saved_vaquitag": "You already saved this address as vaquitag {{label}}. Find it in the Vaquitag tab.",
+        "already_saved_wallet": "You already saved this address as \"{{label}}\".",
+        "not_found": "That saved wallet no longer exists.",
+        "profile_not_found": "We could not find your profile. Please try again.",
+        "generic": "We could not save this wallet. Please try again."
+      }
     },
     "amountLabel": "Amount",
     "available": "Available",
@@ -2780,6 +2809,7 @@
       "title": "Withdrawal sent!"
     },
     "blendLeftover": "In Blend",
+    "inWallet": "In your wallet",
     "withdrawFromBlend": "Withdraw from Blend",
     "withdrawing": "Withdrawing…",
     "blendBorrow": "Repay your Blend borrow first",
@@ -3118,7 +3148,13 @@
     "emailConfirmed": "Email confirmed.",
     "deviceAdded": "Device added.",
     "requestSent": "Request sent. Approve it from a device that already has this wallet within 15 minutes.",
-    "recovered": "This device is part of your wallet again."
+    "recovered": "This device is part of your wallet again.",
+    "errors": {
+      "otpInvalid": "The code is not valid or has expired. Request a new one.",
+      "providerRefused": "The wallet provider could not complete the request. Please try again."
+    },
+    "resend": "Resend code",
+    "resendIn": "Resend code in {{seconds}}s"
   },
   "cosign": {
     "confirming": "Checking that it reached the network…",
@@ -3196,6 +3232,7 @@
   "dashboard": {
     "apy": "{{apy}}% APY",
     "perDay": "{{amount}} per day",
+    "inWallet": "+ {{amount}} in your wallet",
     "periodAria": "Period",
     "period": {
       "daily": "Daily",

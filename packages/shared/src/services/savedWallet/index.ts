@@ -33,6 +33,14 @@ export const getSavedWallets = async (profileId: number): Promise<SavedWallet[]>
     orderBy: { createdAt: 'asc' },
   });
 
+/** The profile's active saved wallet for (address, network), if any — what a unique violation collided with. */
+export const findActiveSavedWallet = async (
+  profileId: number,
+  address: string,
+  network: string,
+): Promise<SavedWallet | null> =>
+  prisma.savedWallet.findFirst({ where: { ...activeWhere(profileId), address, network } });
+
 /**
  * Creates a saved wallet.
  *

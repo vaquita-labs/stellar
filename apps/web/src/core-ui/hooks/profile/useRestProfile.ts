@@ -52,8 +52,8 @@ export const useRestProfile = () => {
         message: data?.message as string | undefined,
         result: data?.data as
           | {
-              nickname: { saved: boolean; error: string | null };
-              email: { saved: boolean; error: string | null };
+              nickname: { saved: boolean; error: string | null; code?: string | null };
+              email: { saved: boolean; error: string | null; code?: string | null };
             }
           | undefined,
       };

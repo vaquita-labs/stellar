@@ -12,6 +12,7 @@ import {
   isNewNicknameFormatValid,
   sanitizeNewNickname,
 } from '../../../helpers';
+import { translateProfileFieldError } from '../../../helpers/apiErrorMessages';
 import { useProfileData, useRestProfile } from '../../../hooks';
 import { useConfigStore } from '../../../stores';
 import { Button } from '../../atoms';
@@ -120,10 +121,14 @@ export function EditProfilePage({ onBack }: { onBack?: () => void } = {}) {
       }
 
       // Surface per-field errors inline (and clear the ones that succeeded).
-      if (payload.nickname !== undefined) setNicknameError(result.nickname.error ?? '');
-      if (payload.email !== undefined) setEmailError(result.email.error ?? '');
+      // Translate by the API's stable `code`; the server's English `error` text
+      // is never shown (an unknown/missing code gets a generic translated line).
+      const nicknameMsg = result.nickname.error ? translateProfileFieldError(t, result.nickname.code) : '';
+      const emailMsg = result.email.error ? translateProfileFieldError(t, result.email.code) : '';
+      if (payload.nickname !== undefined) setNicknameError(nicknameMsg);
+      if (payload.email !== undefined) setEmailError(emailMsg);
 
-      const fieldErrors = [result.nickname.error, result.email.error].filter(Boolean) as string[];
+      const fieldErrors = [nicknameMsg, emailMsg].filter(Boolean) as string[];
       const savedAny = result.nickname.saved || result.email.saved;
 
       if (savedAny) {

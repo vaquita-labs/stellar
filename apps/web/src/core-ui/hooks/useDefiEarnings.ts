@@ -2,6 +2,7 @@
 
 import { clientEnv } from '@/core-ui/config/clientEnv';
 import { useConfigStore } from '@/core-ui/stores';
+import { authFetch } from '@/networks/stellar/walletSession';
 import { useQuery } from '@tanstack/react-query';
 
 export type EarningsPeriod = 'daily' | 'monthly' | 'yearly';
@@ -47,8 +48,10 @@ export const useDefiEarnings = (period: EarningsPeriod) => {
     queryKey: ['defi-earnings', network?.networkName, walletAddress, period, timeZone],
     queryFn: async () => {
       const params = new URLSearchParams({ period, count: String(EARNINGS_BARS[period]), tz: timeZone });
-      const response = await fetch(
+      const response = await authFetch(
         `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/earnings/network/${network?.networkName}/wallet/${walletAddress}?${params}`,
+        { method: 'GET' },
+        walletAddress!,
       );
       if (response.status === 404) throw new EarningsUnavailableError();
       if (!response.ok) throw new Error(`earnings ${response.status}`);

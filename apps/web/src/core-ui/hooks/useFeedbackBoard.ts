@@ -22,8 +22,8 @@ export type FeedbackBoardEntry = {
   createdTimestamp: number;
 };
 
-/** URL pública de un adjunto. La sirve la API sin sesión: un `<img>` no puede
- *  mandar el header de auth, y el id es un uuid aleatorio. */
+/** URL de un adjunto. Requiere sesión y solo responde al autor del reporte: no
+ *  va en un `<img src>`, se baja con `authFetch` (ver FeedbackAttachmentImage). */
 export const feedbackAttachmentUrl = (id: string) => `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/feedback/attachments/${id}`;
 
 const boardKey = (kind: FeedbackKind, sort: FeedbackSort) => ['feedback-board', kind, sort] as const;

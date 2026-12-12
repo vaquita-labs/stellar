@@ -16,12 +16,16 @@ vi.mock('@vaquita/shared', async (importOriginal) => {
     getNextDepositNonce: vi.fn(async () => ({ data: { nonce: '2' }, error: null })),
     createDepositByNames: vi.fn(async () => ({ data: { id: 1 }, error: null })),
     grantDepositCoinsForWallet: vi.fn(async () => 0),
+    getNetworkByName: vi.fn(async () => ({ data: { id: 1, name: 'Stellar' }, error: null })),
+    getCachedDepositsByNetworkIdWalletAddress: vi.fn(async () => ({ data: [], error: null })),
+    dataToDepositResponseDTOTotalDepositsResponseDTO: vi.fn(async () => ({ deposits: [], totals: {} })),
   };
 });
 
 vi.mock('../../lib/walletBalanceRefresh', () => ({ refreshWalletBalanceAfterEvent: vi.fn() }));
 
 const shared = await import('@vaquita/shared');
+const { issueSessionToken } = await import('../../lib/walletAuth');
 const { default: depositRouter } = await import('./route');
 
 const verifyDeposit = vi.mocked(shared.verifyDepositTransactionForRow);
@@ -156,5 +160,27 @@ describe('POST /deposit', () => {
 
     expect(res.status).toBe(200);
     expect(createDeposit).toHaveBeenCalled();
+  });
+});
+
+describe('GET /deposit/network/:network/wallet/:wallet[/complete] session auth', () => {
+  const OTHER = 'GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ';
+  const get = (path: string, token: string | null) =>
+    fetch(`${base}/deposit/network/Stellar/wallet/${WALLET}${path}`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
+
+  it.each(['', '/complete'])('answers 401 without a token (%s)', async (path) => {
+    expect((await get(path, null)).status).toBe(401);
+    expect(vi.mocked(shared.getCachedDepositsByNetworkIdWalletAddress)).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '/complete'])("answers 403 with another wallet's token (%s)", async (path) => {
+    expect((await get(path, issueSessionToken(OTHER).token)).status).toBe(403);
+    expect(vi.mocked(shared.getCachedDepositsByNetworkIdWalletAddress)).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '/complete'])('answers 200 with the wallet token (%s)', async (path) => {
+    const res = await get(path, issueSessionToken(WALLET).token);
+    expect(res.status).toBe(200);
+    expect(vi.mocked(shared.getCachedDepositsByNetworkIdWalletAddress)).toHaveBeenCalledWith(1, WALLET);
   });
 });

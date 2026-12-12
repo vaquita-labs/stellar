@@ -2,6 +2,7 @@
 
 import { toast } from '@heroui/react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import React, { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -171,9 +172,18 @@ export function WalletPage({ onBack }: { onBack?: () => void } = {}) {
           <div className="text-sm">
             <p className="font-semibold text-black">{t('wallet.page.selfCustodyTitle')}</p>
             <p className="text-gray-600 mt-0.5">
-              {/* With crypto mode on, Send is available: the "on-chain transfers soon" sentence is stale there. */}
-              {cryptoMode ? t('wallet.page.selfCustodyDescriptionSend') : t('wallet.page.selfCustodyDescription')}
+              {/* The "on-chain transfers soon" sentence was false in both states (Send/Bridge exist, just
+                  gated behind crypto mode), so it is gone; with crypto mode off a hint says where to turn it on. */}
+              {t('wallet.page.selfCustodyDescriptionSend')}
             </p>
+            {!cryptoMode && (
+              <p className="text-gray-600 mt-2">
+                {t('wallet.page.cryptoHint', { option: t('profile.preferences.iKnowCrypto') })}{' '}
+                <Link href="/profile/preferences" className="font-semibold text-black underline">
+                  {t('wallet.page.cryptoHintCta')}
+                </Link>
+              </p>
+            )}
           </div>
         </section>
         <BridgeModal

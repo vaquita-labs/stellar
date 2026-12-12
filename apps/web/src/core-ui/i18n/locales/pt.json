@@ -1441,7 +1441,18 @@
       "testingOnly": "Apenas testes",
       "title": "Editar perfil",
       "tutorialCompleted": "Tutorial concluído",
-      "tutorialCompletedDesc": "Marque o tutorial do app como concluído."
+      "tutorialCompletedDesc": "Marque o tutorial do app como concluído.",
+      "errors": {
+        "nickname_required": "Digite um vaquitag.",
+        "nickname_invalid_format": "O vaquitag deve ter de 3 a 15 caracteres: apenas letras minúsculas e números.",
+        "nickname_not_allowed": "Esse vaquitag não é permitido.",
+        "nickname_taken": "Esse vaquitag já está em uso. Escolha outro.",
+        "email_required": "Digite um e-mail.",
+        "email_too_long": "O e-mail é muito longo (máx. 100 caracteres).",
+        "invalid_email": "Digite um e-mail válido.",
+        "email_taken": "Esse e-mail já está cadastrado em outra conta.",
+        "generic": "Não foi possível salvar este campo. Tente novamente."
+      }
     },
     "notifications": {
       "items": {
@@ -2109,7 +2120,9 @@
       "title": "Carteira",
       "transferAssets": "Transfira ativos",
       "card": "Cartão",
-      "cardSubtitle": "Gaste seus USDC em qualquer lugar"
+      "cardSubtitle": "Gaste seus USDC em qualquer lugar",
+      "cryptoHint": "A ponte de USDC e as ferramentas on-chain aparecem quando você ativa \"{{option}}\" em Preferências.",
+      "cryptoHintCta": "Ir para Preferências"
     },
     "profile": {
       "addFriends": "Adicionar amigos",
@@ -2727,7 +2740,23 @@
       "networkHint": "Este endereço precisa ser da rede {{network}}.",
       "paste": "Colar",
       "pasteInvalid": "Isso não parece um endereço válido de {{network}}",
-      "save": "Salvar carteira"
+      "save": "Salvar carteira",
+      "errors": {
+        "label_required": "Digite um nome.",
+        "label_too_long": "O nome é muito longo (máx. 60 caracteres).",
+        "address_required": "Digite um endereço.",
+        "address_too_long": "O endereço é muito longo.",
+        "address_has_spaces": "O endereço não pode ter espaços.",
+        "memo_too_long": "O memo é muito longo (máx. 64 caracteres).",
+        "network_required": "A rede é obrigatória.",
+        "network_unsupported": "Essa rede não é suportada.",
+        "already_saved": "Você já salvou este endereço.",
+        "already_saved_vaquitag": "Você já salvou este endereço como vaquitag {{label}}. Encontre-o na aba Vaquitag.",
+        "already_saved_wallet": "Você já salvou este endereço como \"{{label}}\".",
+        "not_found": "Essa carteira salva não existe mais.",
+        "profile_not_found": "Não encontramos seu perfil. Tente novamente.",
+        "generic": "Não foi possível salvar esta carteira. Tente novamente."
+      }
     },
     "amountLabel": "Valor",
     "available": "Disponível",
@@ -2780,6 +2809,7 @@
       "title": "Saque enviado!"
     },
     "blendLeftover": "Na Blend",
+    "inWallet": "Na sua carteira",
     "withdrawFromBlend": "Retirar da Blend",
     "withdrawing": "Retirando…",
     "blendBorrow": "Quite seu empréstimo da Blend primeiro",
@@ -3118,7 +3148,13 @@
     "emailConfirmed": "E-mail confirmado.",
     "deviceAdded": "Dispositivo adicionado.",
     "requestSent": "Solicitação enviada. Aprove em um dispositivo que já tenha esta carteira nos próximos 15 minutos.",
-    "recovered": "Este dispositivo voltou a fazer parte da sua carteira."
+    "recovered": "Este dispositivo voltou a fazer parte da sua carteira.",
+    "errors": {
+      "otpInvalid": "O código não é válido ou já expirou. Peça um novo.",
+      "providerRefused": "O provedor da carteira não conseguiu concluir a solicitação. Tente novamente."
+    },
+    "resend": "Reenviar código",
+    "resendIn": "Reenviar código em {{seconds}}s"
   },
   "cosign": {
     "confirming": "Verificando se chegou à rede…",
@@ -3196,6 +3232,7 @@
   "dashboard": {
     "apy": "{{apy}}% APY",
     "perDay": "{{amount}} por dia",
+    "inWallet": "+ {{amount}} na sua carteira",
     "periodAria": "Período",
     "period": {
       "daily": "Diário",

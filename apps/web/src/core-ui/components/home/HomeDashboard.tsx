@@ -1,7 +1,7 @@
 'use client';
 
 import { getDepositsData } from '@/core-ui/helpers/deposits';
-import { formatTokenPrecise } from '@/core-ui/helpers/numbers';
+import { formatTokenPrecise, MIN_IDLE_USDC } from '@/core-ui/helpers/numbers';
 import {
   EARNINGS_BARS,
   EarningsUnavailableError,
@@ -11,6 +11,7 @@ import {
   usePassiveUsdc,
   useRecentActivity,
 } from '@/core-ui/hooks';
+import { useWalletUsdc } from '@/core-ui/hooks/useWalletUsdc';
 import { maskAmount, useConfigStore, useHideBalance } from '@/core-ui/stores';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
@@ -197,6 +198,7 @@ export function HomeDashboard({ actions }: { actions?: ReactNode }) {
     return list;
   }, [buckets, pending, period, language]);
   const activity = useRecentActivity(3);
+  const walletUsdc = useWalletUsdc();
 
   // The strip opens on its latest bars and scrolls back into the past.
   // A layout effect, not a plain one: it has to park the strip on today BEFORE
@@ -329,6 +331,14 @@ export function HomeDashboard({ actions }: { actions?: ReactNode }) {
                 </>
               )}
             </span>
+            {/* Idle USDC in the wallet: informative only, not part of the balance above. */}
+            {walletUsdc !== null && walletUsdc > MIN_IDLE_USDC && (
+              <span className="text-xs font-medium text-gray-500">
+                {t('dashboard.inWallet', '+ {{amount}} in your wallet', {
+                  amount: maskAmount(money(walletUsdc), hideBalance),
+                })}
+              </span>
+            )}
           </div>
         </section>
 

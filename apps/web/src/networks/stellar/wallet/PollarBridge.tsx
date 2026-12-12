@@ -92,8 +92,14 @@ export function PollarBridge() {
   // A login minted the API token after the profile was read without it (that
   // read only carries the public subset): read it again for the private fields.
   useEffect(() => {
-    const refetchProfile = () =>
+    const refetchProfile = () => {
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'profile' && q.queryKey[3] === 'profile-data' });
+      // Private reads that go out with the session token: any that ran before the
+      // login finished came back 401/403, so refetch them now that a token exists.
+      void queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] === 'deposit' || q.queryKey[0] === 'notifications' || q.queryKey[0] === 'defi-earnings',
+      });
+    };
     window.addEventListener(WALLET_SESSION_STARTED_EVENT, refetchProfile);
     return () => window.removeEventListener(WALLET_SESSION_STARTED_EVENT, refetchProfile);
   }, [queryClient]);

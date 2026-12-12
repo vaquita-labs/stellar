@@ -61,4 +61,27 @@ export const prismaWalletTransferRepository: WalletTransferRepository = {
     });
     return profile?.id ?? null;
   },
+
+  async listReceived(walletAddress, limit) {
+    const rows = await prisma.walletTransfer.findMany({
+      where: { destinationAddress: walletAddress, deletedAt: null },
+      orderBy: { confirmedAt: 'desc' },
+      take: limit,
+    });
+    if (rows.length === 0) return [];
+    // One query for every sender's nickname.
+    const profiles = await prisma.profile.findMany({
+      where: { walletAddress: { in: [...new Set(rows.map((r) => r.walletAddress))] }, deletedAt: null },
+      select: { walletAddress: true, nickname: true },
+    });
+    const nicknames = new Map(profiles.map((p) => [p.walletAddress, p.nickname]));
+    return rows.map((row) => ({
+      id: row.id,
+      amount: Number(row.amount.toString()),
+      senderAddress: row.walletAddress,
+      senderNickname: nicknames.get(row.walletAddress) ?? null,
+      transactionHash: row.transactionHash,
+      confirmedAt: row.confirmedAt.getTime(),
+    }));
+  },
 };

@@ -16,8 +16,9 @@ import { requireWalletSession } from '../../lib/walletAuth';
 
 const router = Router();
 
-// Single-network + wallet-trust auth, same as the rest of the API: the viewer is
-// identified by the `walletAddress` in the URL, no session/JWT.
+// Every route here is session-protected (`requireWalletSession`): the bearer
+// token's wallet must equal the `walletAddress` in the URL. A wallet's feed and
+// push state are private, so the address alone never grants access.
 
 /**
  * GET /api/v1/notifications/wallet/:walletAddress
@@ -25,7 +26,7 @@ const router = Router();
  * unread count for the bell badge. Reading also runs the lazy deposit-unlock
  * sweep, so "you can withdraw now" rows appear without a cron.
  */
-router.get('/wallet/:walletAddress', async (req, res) => {
+router.get('/wallet/:walletAddress', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /notifications/wallet/:walletAddress');
   return sendSuccess(res, await listNotifications(walletAddress));
@@ -35,7 +36,7 @@ router.get('/wallet/:walletAddress', async (req, res) => {
  * POST /api/v1/notifications/wallet/:walletAddress/read  { id }
  * Marks one notification as read. Idempotent.
  */
-router.post('/wallet/:walletAddress/read', async (req, res) => {
+router.post('/wallet/:walletAddress/read', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   const id = String(req.body?.id ?? '').trim();
   req.log.info({ walletAddress, id }, 'POST /notifications/wallet/:walletAddress/read');
@@ -51,7 +52,7 @@ router.post('/wallet/:walletAddress/read', async (req, res) => {
  * POST /api/v1/notifications/wallet/:walletAddress/read-all
  * Marks every notification as read. Idempotent.
  */
-router.post('/wallet/:walletAddress/read-all', async (req, res) => {
+router.post('/wallet/:walletAddress/read-all', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'POST /notifications/wallet/:walletAddress/read-all');
   return sendSuccess(res, await markAllNotificationsRead(walletAddress));
@@ -165,7 +166,7 @@ router.post('/admin/send', async (req, res) => {
  * Whether the wallet (or this specific device) has a live subscription — drives
  * the Settings toggle initial state.
  */
-router.get('/wallet/:walletAddress/push-status', async (req, res) => {
+router.get('/wallet/:walletAddress/push-status', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   const endpoint = typeof req.query.endpoint === 'string' ? req.query.endpoint : undefined;
   return sendSuccess(res, await hasPushSubscription(walletAddress, endpoint));
