@@ -1,29 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { toBaseUnits } from './sorobanTx';
-import { payableAmount, WITHDRAW_DUST_STR, withdrawRequestAmount } from './withdrawAmounts';
+import { payableAmount, planWithdrawShares, WITHDRAW_FALLBACK_STROOPS } from './withdrawAmounts';
 
 const USDC_DECIMALS = 7;
 /** One stroop: the smallest USDC amount the chain can represent. */
 const STROOP = 1n;
 const usdc = (human: string) => toBaseUnits(human, USDC_DECIMALS);
-
-describe('withdrawRequestAmount', () => {
-  it('adds the margin when a payment leg follows', () => {
-    expect(withdrawRequestAmount('1', USDC_DECIMALS, { hasPaymentLeg: true })).toBe('1.0001000');
-  });
-
-  it('asks for exactly the typed amount when the wallet is the destination', () => {
-    expect(withdrawRequestAmount('1', USDC_DECIMALS, { hasPaymentLeg: false })).toBe('1');
-  });
-
-  // El margen es plata del usuario saliendo del ahorro: tiene que ser el que
-  // dice la constante, no uno que se coló por un float en el medio.
-  it('adds exactly the declared margin, with no float in between', () => {
-    const padded = withdrawRequestAmount('0.1', USDC_DECIMALS, { hasPaymentLeg: true });
-
-    expect(usdc(padded) - usdc('0.1')).toBe(usdc(WITHDRAW_DUST_STR));
-  });
-});
 
 describe('payableAmount', () => {
   // El caso que originó todo: se pidió 1 USDC y el vault acreditó un stroop
@@ -60,21 +42,94 @@ describe('payableAmount', () => {
   });
 });
 
-describe('the two together', () => {
-  const requested = '1';
-  const asked = () => usdc(withdrawRequestAmount(requested, USDC_DECIMALS, { hasPaymentLeg: true }));
+describe('planWithdrawShares', () => {
+  // Share price 1.0: shares and stroops are interchangeable, which keeps the
+  // arithmetic readable. The strategy credits `shares - lossy` stroops.
+  const base = { totalSupply: 1_000_000_0000000n, totalManaged: 1_000_000_0000000n, balance: usdc('100') };
+  const target = usdc('1');
+  const lossy = (loss: bigint) => async (shares: bigint) => shares - loss;
 
-  // La invariante que cierra el incidente: con el margen puesto, cualquier
-  // truncamiento de hasta el margen entero sigue pagando el número redondo.
-  it('pays the round figure for any shortfall the margin covers', () => {
-    for (const shortfall of [0n, STROOP, 2n, 10n, 999n, usdc(WITHDRAW_DUST_STR)]) {
-      expect(payableAmount(asked() - shortfall, requested, USDC_DECIMALS, { withdrawAll: false })).toBe('1.0000000');
-    }
+  it('burns exactly the target when the strategy loses nothing', async () => {
+    const shares = await planWithdrawShares({ ...base, usdcRaw: target, simulateCredit: lossy(0n) });
+    expect(shares).toBe(target);
   });
 
-  it('still pays, just less, once the shortfall exceeds the margin', () => {
-    const credited = asked() - usdc(WITHDRAW_DUST_STR) - STROOP;
+  // The incident: 1 USDC asked, 0.9999999 credited. The plan adds exactly the
+  // missing stroop, not a 1000-stroop margin.
+  it('adds only the shortfall when the strategy credits one stroop short', async () => {
+    const shares = await planWithdrawShares({ ...base, usdcRaw: target, simulateCredit: lossy(1n) });
+    expect(shares).toBe(target + STROOP);
+    expect(shares - target).toBeLessThan(usdc('0.0001'));
+  });
 
-    expect(payableAmount(credited, requested, USDC_DECIMALS, { withdrawAll: false })).toBe('0.9999999');
+  it('never burns more than the position', async () => {
+    const shares = await planWithdrawShares({
+      ...base,
+      balance: target - 5n,
+      usdcRaw: target,
+      simulateCredit: lossy(1n),
+    });
+    expect(shares).toBe(target - 5n);
+  });
+
+  it('falls back to the rounding-step margin when the simulation is unavailable', async () => {
+    const shares = await planWithdrawShares({ ...base, usdcRaw: target, simulateCredit: async () => null });
+    expect(shares).toBe(target + WITHDRAW_FALLBACK_STROOPS);
+  });
+
+  it('falls back when the simulation throws', async () => {
+    const shares = await planWithdrawShares({
+      ...base,
+      usdcRaw: target,
+      simulateCredit: async () => {
+        throw new Error('rpc down');
+      },
+    });
+    expect(shares).toBe(target + WITHDRAW_FALLBACK_STROOPS);
+  });
+
+  it('keeps the fallback margin to a handful of stroops', () => {
+    expect(WITHDRAW_FALLBACK_STROOPS).toBeLessThanOrEqual(5n);
+  });
+
+  it('rounds shares up when the vault has appreciated (price above 1)', async () => {
+    // 1 share = 1.1 stroop. Vault-level ceil: ceil(10 * 1e7 / 1.1) shares.
+    const totalSupply = 1_000_000_0000000n;
+    const totalManaged = 1_100_000_0000000n;
+    const credit = async (shares: bigint) => (shares * totalManaged) / totalSupply;
+    const shares = await planWithdrawShares({
+      totalSupply,
+      totalManaged,
+      balance: usdc('100'),
+      usdcRaw: usdc('10'),
+      simulateCredit: credit,
+    });
+    expect(await credit(shares)).toBeGreaterThanOrEqual(usdc('10'));
+    expect(await credit(shares - 1n)).toBeLessThan(usdc('10'));
+  });
+
+  it('returns zero for a position with no shares', async () => {
+    expect(await planWithdrawShares({ ...base, balance: 0n, usdcRaw: target, simulateCredit: lossy(0n) })).toBe(0n);
+  });
+});
+
+describe('the two together', () => {
+  const requested = '1';
+
+  // What the user sees must match what leaves: a credit that covers the target
+  // pays the round figure.
+  it('pays the round figure for the credit the plan lands on', async () => {
+    const shares = await planWithdrawShares({
+      usdcRaw: usdc(requested),
+      totalSupply: 10n ** 12n,
+      totalManaged: 10n ** 12n,
+      balance: usdc('50'),
+      simulateCredit: async (s) => s - STROOP,
+    });
+    expect(payableAmount(shares - STROOP, requested, USDC_DECIMALS, { withdrawAll: false })).toBe('1.0000000');
+  });
+
+  it('still pays, just less, when the credit ends short of the request', () => {
+    expect(payableAmount(usdc(requested) - STROOP, requested, USDC_DECIMALS, { withdrawAll: false })).toBe('0.9999999');
   });
 });

@@ -3,6 +3,7 @@
 import { getHorizonUrl, getNetworkPassphrase } from '@/networks/stellar/kit';
 import { isTxPendingError, submitAndSettle } from '@/networks/stellar/pollarError';
 import { ANCLAP_HOME } from '@/networks/anclap/anclap';
+import { withAssetWanted } from '@/core-ui/stores/cosign';
 import { usePollar } from '@pollar/react';
 import { Asset, BASE_FEE, Horizon, Memo, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import { useCallback } from 'react';
@@ -240,7 +241,9 @@ export function useAnclap() {
   const ensureTrustline = useCallback(
     async (account: string, code: string, issuer: string): Promise<void> => {
       if (await accountHasTrustline(account, code, issuer)) return;
-      const outcome = await setTrustline({ code, issuer });
+      // On demand: the wallet is not asked for ARS at sign-up, only when the user
+      // actually deposits from Argentina. The flag lets its approval through.
+      const outcome = await withAssetWanted(code, () => setTrustline({ code, issuer }));
       if (outcome.status === 'error') {
         throw new AnclapError(outcome.details ?? `No se pudo activar la trustline de ${code}.`);
       }

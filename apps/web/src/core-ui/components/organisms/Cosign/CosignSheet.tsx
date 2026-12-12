@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  type CosignRequest,
-  cosignRefusalMessage,
-  isPollarApiError,
-  type PollarLanguage,
-  transactionErrorMessage,
-} from '@pollar/core';
+import type { CosignRequest, PollarLanguage } from '@pollar/core';
 import { usePollar } from '@pollar/react';
 import { Spinner, toast } from '@heroui/react';
 import { useQuery } from '@tanstack/react-query';
@@ -14,8 +8,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IconType } from 'react-icons';
 import { FiCheckCircle, FiFileText, FiRepeat, FiSend, FiShield, FiSmartphone } from 'react-icons/fi';
+import { walletErrorText as errorText } from '../../../helpers/walletErrorText';
 import { useNowEverySecond } from '../../../hooks/useNowEverySecond';
-import { openWalletRecovery, useCosignStore, useWalletRecoveryStore } from '../../../stores';
+import { openWalletRecovery, useCosignStore, useWalletRecoveryStore, withAssetWanted } from '../../../stores';
 import { AppModal, useModalPresence } from '../../molecules/AppModal';
 import { ModalMessage } from '../../molecules/ModalMessage';
 import { Notice } from '../../molecules/Notice';
@@ -26,15 +21,12 @@ import {
   confirmEffect,
   trustlineEstablished,
 } from './cosignApproval';
+import { batchTrustAssets, setupBatch, visibleRequests } from './cosignSetup';
 
 const POLLAR_LANGUAGES: PollarLanguage[] = ['en', 'es', 'pt'];
 
-function errorText(err: unknown, language: PollarLanguage): string {
-  return (
-    cosignRefusalMessage(err, language) ??
-    transactionErrorMessage(isPollarApiError(err) ? err.code : null, err instanceof Error ? err.message : null, language)
-  );
-}
+/** Which verdict wins when several requests are approved in a row. */
+const VERDICT_RANK = { confirmed: 0, pending: 1, 'verify-effect': 2, failed: 3 } as const;
 
 interface CosignSheetProps {
   open: boolean;
@@ -82,9 +74,14 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
     if (!open) setUnconfirmed(null);
   }, [open]);
 
-  const pending = cosign.pending;
+  // Not the assets only one flow needs (ARS): those are enabled by that flow, on demand.
+  const wantedAssets = useCosignStore((s) => s.wantedAssets);
+  const pending = visibleRequests(cosign.pending, wantedAssets);
   const current = pending[0] ?? null;
-  const currentId = current?.id ?? null;
+  // Wallet setup (the account, the assets it accepts) is approved in one step.
+  const batch = current ? setupBatch(pending) : [];
+  const group = batch.length > 1 ? batch : current ? [current] : [];
+  const groupKey = group.map((r) => r.id).join(',');
 
   // The wallet as this device reads it: a device that is not one of its
   // credentials cannot vote, and a wallet that is not the promised quorum must
@@ -108,8 +105,15 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
 
   // Verified per request, never reused for another one.
   const verification = useQuery({
-    queryKey: ['cosign-verify', currentId],
-    queryFn: () => getClient().cosign.verify(current!),
+    queryKey: ['cosign-verify', groupKey],
+    queryFn: async () => {
+      let last: Awaited<ReturnType<ReturnType<typeof getClient>['cosign']['verify']>> | null = null;
+      for (const request of group) {
+        last = await getClient().cosign.verify(request);
+        if (!last.ok) return last;
+      }
+      return last!;
+    },
     enabled: current !== null,
     staleTime: 0,
     gcTime: 0,
@@ -132,7 +136,7 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
     const left = await getClient()
       .cosign.pending()
       .catch(() => null);
-    if (left && left.length === 0) onClose();
+    if (left && visibleRequests(left, useCosignStore.getState().wantedAssets).length === 0) onClose();
   };
 
   /** Is the asset's trustline on the wallet now? Reads the wallet's assets again each time. */
@@ -171,22 +175,45 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
     setUnconfirmed(null);
     try {
       const client = getClient();
-      const resolved = await client.cosign.settle(await client.cosign.approve(request));
-      const verdict = approvalVerdict(resolved);
-      if (verdict === 'failed')
-        setError(
-          t('cosign.failed', 'It could not be completed. {{reason}}', {
-            reason: resolved.failureReason ?? resolved.submit?.message ?? resolved.status.toLowerCase(),
-          }),
-        );
-      else if (verdict === 'verify-effect') await verifyTrustline(changeTrustAssetCode(request.details));
-      else {
+      // One request, or the whole wallet setup in a row. Stops at the first
+      // one that does not go through, so nothing is half hidden.
+      const toApprove = group.length > 0 ? group : [request];
+      let verdict: ReturnType<typeof approvalVerdict> = 'confirmed';
+      for (const item of toApprove) {
+        const resolved = await client.cosign.settle(await client.cosign.approve(item));
+        const itemVerdict = approvalVerdict(resolved);
+        if (itemVerdict === 'failed') {
+          setError(
+            t('cosign.failed', 'It could not be completed. Nothing was lost. Try again.'),
+          );
+          console.warn('[cosign] approval failed', resolved.status, resolved.failureReason, resolved.submit?.message);
+          return;
+        }
+        if (VERDICT_RANK[itemVerdict] > VERDICT_RANK[verdict]) verdict = itemVerdict;
+      }
+      if (verdict === 'verify-effect') {
+        const codes = toApprove.length > 1 ? batchTrustAssets(toApprove) : [changeTrustAssetCode(request.details)];
+        for (const code of codes) {
+          setChecking(true);
+          try {
+            if (!(await confirmEffect(trustlineLanded(code)))) {
+              setUnconfirmed({ code });
+              return;
+            }
+          } finally {
+            setChecking(false);
+          }
+        }
+        setUnconfirmed(null);
+        toast.success(t('cosign.approved', 'Approved'));
+        await closeIfDone();
+      } else {
         if (verdict === 'confirmed') toast.success(t('cosign.approved', 'Approved'));
         else toast.success(t('cosign.approvedPending', 'Approved. It finishes processing in a few seconds.'));
         await closeIfDone();
       }
     } catch (err) {
-      setError(errorText(err, language));
+      setError(errorText(err, language, t));
     } finally {
       setBusy(null);
     }
@@ -207,13 +234,13 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
         const issuer =
           state.step === 'loaded' ? state.data.assets.find((a) => a.code.toUpperCase() === code.toUpperCase())?.issuer : undefined;
         if (issuer) {
-          const outcome = await setTrustline({ code, issuer });
+          const outcome = await withAssetWanted(code, () => setTrustline({ code, issuer }));
           if (outcome.status === 'error') throw new Error(outcome.details ?? 'trustline failed');
         }
       }
       await verifyTrustline(code);
     } catch (err) {
-      setError(errorText(err, language));
+      setError(errorText(err, language, t));
     } finally {
       setBusy(null);
     }
@@ -227,7 +254,7 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
       toast.success(t('cosign.rejected', 'Rejected. Nothing was signed.'));
       await closeIfDone();
     } catch (err) {
-      setError(errorText(err, language));
+      setError(errorText(err, language, t));
     } finally {
       setBusy(null);
     }
@@ -236,13 +263,23 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
   /** What the request is for, in the user's terms. */
   const describe = (request: CosignRequest): { icon: IconType; title: string; body: string } => {
     const details = request.details ?? {};
+    // Several setup steps approved in one: one plain sentence for all of them.
+    if (batch.length > 1)
+      return {
+        icon: FiSmartphone,
+        title: t('cosign.account.title', 'Get your wallet ready'),
+        body: t(
+          'cosign.account.body',
+          'Your wallet will be able to receive digital dollars. It happens once and moves no funds.',
+        ),
+      };
     if (request.kind === 'ACCOUNT' || request.intent === 'account_create' || request.intent === 'add_accounts')
       return {
         icon: FiSmartphone,
         title: t('cosign.account.title', 'Get your wallet ready'),
         body: t(
           'cosign.account.body',
-          'To receive this way, your wallet needs one more setup step. It happens once and moves no funds.',
+          'Your wallet will be able to receive digital dollars. It happens once and moves no funds.',
         ),
       };
     if (request.kind === 'SEP10' || request.kind === 'SEP53' || request.kind === 'MESSAGE' || request.kind === 'AUTH_ENTRY')
@@ -259,9 +296,20 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
         return {
           icon: FiCheckCircle,
           title: t('cosign.trust.title', 'Enable {{asset}} in your wallet', { asset }),
-          body: t('cosign.trust.body', 'Your wallet accepts {{asset}} once, so it can receive it. It moves no funds.', {
-            asset,
-          }),
+          body:
+            asset.toUpperCase() === 'USDC'
+              ? t(
+                  'cosign.trust.usdcBody',
+                  'Your wallet will be able to receive digital dollars. It happens once and moves no funds.',
+                )
+              : asset.toUpperCase() === 'ARS'
+                ? t(
+                    'cosign.trust.arsBody',
+                    'Your wallet will be able to receive Argentine pesos from your bank. It happens once and moves no funds.',
+                  )
+                : t('cosign.trust.body', 'Your wallet will be able to receive {{asset}}. It happens once and moves no funds.', {
+                    asset,
+                  }),
         };
       }
       case 'payment':
@@ -414,7 +462,7 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
       ) : current && described ? (
         <>
           <ModalMessage icon={described.icon} title={described.title} body={described.body} className="py-3">
-            {pending.length > 1 && (
+            {pending.length > 1 && batch.length <= 1 && (
               <p className="text-xs text-gray-500">
                 {t('cosign.oneOf', '{{index}} of {{count}}', { index: 1, count: pending.length })}
               </p>
@@ -432,9 +480,7 @@ function CosignScreen({ open, onClose }: CosignSheetProps) {
             <Notice tone="warn">{t('cosign.expired', 'This request expired. Start the operation again.')}</Notice>
           ) : verifyFailure ? (
             <Notice tone="warn">
-              {t('cosign.notVerified', 'This device could not verify the request, so it will not be approved. {{reason}}', {
-                reason: verifyFailure,
-              })}
+              {t('cosign.notVerified', 'This device could not verify the request, so it will not be approved.')}
             </Notice>
           ) : verified ? (
             <p className="flex items-center justify-center gap-1.5 text-xs text-[#3F9102]">

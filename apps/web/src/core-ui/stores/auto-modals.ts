@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { create } from 'zustand';
+import { useAutoModalsMayOpen } from './dialog-arbiter';
 
 /**
  * The modals that open on their own when the app starts, in the order they get
@@ -102,7 +103,11 @@ const useOwnership = (id: AutoModalId) => {
  */
 export const useAutoModalSlot = (id: AutoModalId, settled: boolean): boolean => {
   const setSettled = useAutoModalStore((state) => state.setSettled);
-  const isMyTurn = useAutoModalStore((state) => turnIsClear(state.settled, id));
+  const queueClear = useAutoModalStore((state) => turnIsClear(state.settled, id));
+  // Also waits for the dialogs that own the screen (the sign-in confirmation,
+  // an approval, the recovery sheet): one dialog at a time.
+  const screenFree = useAutoModalsMayOpen();
+  const isMyTurn = queueClear && screenFree;
 
   useOwnership(id);
 
@@ -122,7 +127,9 @@ export const useAutoModalSlot = (id: AutoModalId, settled: boolean): boolean => 
  */
 export const useAutoModalTurn = (id: AutoModalId) => {
   const setSettled = useAutoModalStore((state) => state.setSettled);
-  const isMyTurn = useAutoModalStore((state) => turnIsClear(state.settled, id));
+  const queueClear = useAutoModalStore((state) => turnIsClear(state.settled, id));
+  const screenFree = useAutoModalsMayOpen();
+  const isMyTurn = queueClear && screenFree;
 
   useOwnership(id);
 

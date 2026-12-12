@@ -30,6 +30,7 @@ import {
   sendError,
   sendSuccess,
   setNickname,
+  toAppLanguage,
   toProfileExperienceResponseDTO,
   toProfileMapObjectsAvailableResponseDTO,
   toProfileMapObjectsResponseDTO,
@@ -118,7 +119,7 @@ router.get('/wallet/:walletAddress/experience', async (req, res) => {
   return sendSuccess(res, await toProfileExperienceResponseDTO(await getNetworkName(), profileData));
 });
 
-router.get('/wallet/:walletAddress/rewards', async (req, res) => {
+router.get('/wallet/:walletAddress/rewards', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /profile/.../rewards');
 
@@ -146,7 +147,7 @@ router.get('/wallet/:walletAddress/streak', async (req, res) => {
   return sendSuccess(res, await toProfileStreakResponseDTO(await getNetworkName(), profileData));
 });
 
-router.get('/wallet/:walletAddress/daily-check', async (req, res) => {
+router.get('/wallet/:walletAddress/daily-check', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /profile/.../daily-check');
 
@@ -209,7 +210,7 @@ router.post('/wallet/:walletAddress/map-objects', requireWalletSession, async (r
   }
 });
 
-router.get('/wallet/:walletAddress/map-objects-available', async (req, res) => {
+router.get('/wallet/:walletAddress/map-objects-available', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /profile/.../map-objects-available');
 
@@ -669,7 +670,8 @@ router.patch('/wallet/:walletAddress/preferences', requireWalletSession, async (
   // Validate each provided id against the configured option lists.
   const data: { language?: string; currency?: string } = {};
   if (language !== undefined) {
-    if (!config.languages.some((l) => l.id === language)) {
+    // Offered by the config AND shipped by the app: `it` may still sit in the column.
+    if (toAppLanguage(language) === null || !config.languages.some((l) => l.id === language)) {
       return sendError(res, `Unsupported language '${language}'.`, null, 400);
     }
     data.language = language;

@@ -2,6 +2,7 @@
 
 import { buildServerAchievements, type Badge } from '@/core-ui/data/profile-badges';
 import { deriveLevel } from '@/core-ui/helpers';
+import { DATE_LONG, formatDate } from '@/core-ui/helpers/dates';
 import {
   LeaderboardPageDTO,
   leaderboardQueryPrefix,
@@ -54,7 +55,7 @@ function StatChip({ icon, value, label }: { icon: ReactNode; value: string; labe
  * The wallet itself is never surfaced.
  */
 export function LeaderboardUserHeader({ walletAddress }: { walletAddress: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { walletAddress: viewerWallet, network } = useConfigStore();
   const queryClient = useQueryClient();
@@ -111,8 +112,8 @@ export function LeaderboardUserHeader({ walletAddress }: { walletAddress: string
     if (!createdAt) return '';
     const date = new Date(createdAt);
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-  }, [profile?.createdAt]);
+    return formatDate(date, i18n.language, DATE_LONG);
+  }, [profile?.createdAt, i18n.language]);
 
   // Server `unlocked` is the source of truth here — the viewer has no access
   // to this wallet's client-side signals (deposits, savings, rank).

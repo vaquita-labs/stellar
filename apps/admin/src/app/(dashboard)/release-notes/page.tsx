@@ -35,11 +35,11 @@ type EditorImage = { key: string; src: string; id?: string; base64?: string };
  * The editor tabs. `NOTE_BASE_LANGUAGE` writes the `title`/`body` columns; the
  * others write `translations`.
  *
- * Spanish is not one language among three — it is the fallback, so it is the
- * only one that has to be filled. Leaving `en` blank publishes the note with
- * English readers seeing the Spanish text, which is the right outcome while a
- * translation is pending and the reason there is no "all languages required"
- * check anywhere in this flow.
+ * Spanish is the source text, so it is the only one that has to be filled to
+ * save. A language left blank is not an error — it is saved — but the app does
+ * not open the popup for readers of a language the note is not written in, so
+ * the form and the list flag every missing translation loudly instead of
+ * letting a note go out half translated unnoticed.
  */
 const TABS = [NOTE_BASE_LANGUAGE, ...NOTE_LANGUAGES] as const;
 type Tab = (typeof TABS)[number];
@@ -97,6 +97,18 @@ const buildTranslations = (form: FormState): ReleaseNoteTranslations => {
 /** Which languages a saved note actually carries, for the list badges. */
 const filledLanguages = (note: ReleaseNote): NoteLanguage[] =>
   NOTE_LANGUAGES.filter((language) => note.translations[language] !== undefined);
+
+/** The shipped languages a saved note has no complete text for: the app does not show it to those readers. */
+const missingLanguages = (note: ReleaseNote): NoteLanguage[] =>
+  NOTE_LANGUAGES.filter((language) => note.translations[language] === undefined);
+
+/** The same, for the form as typed (a pair counts only when both title and body are there). */
+const missingInForm = (form: FormState): NoteLanguage[] =>
+  NOTE_LANGUAGES.filter(
+    (language) => form.translations[language].title.trim() === '' || form.translations[language].body.trim() === '',
+  );
+
+const LANGUAGE_NAME: Record<NoteLanguage, string> = { en: 'English', pt: 'Português' };
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
 
@@ -295,7 +307,9 @@ export default function Page() {
 
       <p className="text-sm text-default-500">
         Users only ever see the <strong>newest published</strong> note, once — closing the popup is the
-        acknowledgement. Drafts are invisible to the app, so write freely and publish when it is ready.
+        acknowledgement. The popup opens only with a note written in the user&apos;s language, so a note
+        without a translation is never shown to those users: fill in every language before publishing.
+        Drafts are invisible to the app, so write freely and publish when it is ready.
       </p>
 
       {isLoading ? (
@@ -329,8 +343,6 @@ export default function Page() {
                       }`}
                     >
                       {TAB_LABEL[language]}
-                      {/* A dot, not a warning: an empty tab is a normal state,
-                          it just falls back to Spanish. */}
                       {filled ? ' ●' : ' ○'}
                     </button>
                   );
@@ -356,9 +368,25 @@ export default function Page() {
 
               <p className="text-xs text-default-400">
                 {tab === NOTE_BASE_LANGUAGE
-                  ? 'Shown to Spanish readers, and to anyone whose language has no translation below.'
-                  : 'Optional. Leave both fields empty and these readers see the Spanish note instead. Half a translation is not saved.'}
+                  ? 'Shown to Spanish readers.'
+                  : 'Half a translation is not saved: both the title and the body are needed.'}
               </p>
+
+              {/* The app opens the popup only with notes written in the reader's
+                  language, so a missing translation means those readers never see
+                  this note. Visible while editing and before publishing. */}
+              {missingInForm(form).length > 0 && (
+                <div className="rounded-medium bg-warning-50 p-3 text-sm text-warning-700" role="alert">
+                  <strong>
+                    {form.published ? 'Publishing half translated:' : 'Translation missing:'}
+                  </strong>{' '}
+                  {missingInForm(form)
+                    .map((l) => LANGUAGE_NAME[l])
+                    .join(' and ')}{' '}
+                  readers will <strong>not</strong> see this note until their translation (title and body) is
+                  filled in.
+                </div>
+              )}
 
               {/* The images are shared by every language: they are screenshots
                   of an app that is already localised, not captions. */}
@@ -459,8 +487,13 @@ export default function Page() {
                           </span>
                         )}
                         <span className="rounded bg-default-100 px-1.5 text-xs uppercase text-default-500">
-                          en{filledLanguages(note).map((l) => ` · ${l}`)}
+                          es{filledLanguages(note).map((l) => ` · ${l}`)}
                         </span>
+                        {missingLanguages(note).map((l) => (
+                          <span key={l} className="rounded bg-warning-100 px-1.5 text-xs font-medium text-warning-700">
+                            ⚠ missing {LANGUAGE_NAME[l]} translation
+                          </span>
+                        ))}
                       </div>
                       <span className="line-clamp-2 text-xs text-default-400">{note.body}</span>
                     </div>

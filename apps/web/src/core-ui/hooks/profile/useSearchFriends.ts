@@ -26,7 +26,7 @@ export const useSearchFriends = (query: string) => {
     queryKey: ['profile', network?.networkName, walletAddress, 'friends-search', q],
     queryFn: async () => {
       const params = new URLSearchParams({ q, limit: String(SEARCH_LIMIT) });
-      const data = await getJson<FriendSearchResponseDTO>(`/follows/wallet/${walletAddress}/search?${params.toString()}`);
+      const data = await getJson<FriendSearchResponseDTO>(`/follows/wallet/${walletAddress}/search?${params.toString()}`, undefined, walletAddress);
       return data ?? { networkName: network?.networkName ?? '', query: q, results: [] };
     },
     enabled: !!network?.networkName && !!walletAddress && q.length >= MIN_SEARCH_LENGTH,

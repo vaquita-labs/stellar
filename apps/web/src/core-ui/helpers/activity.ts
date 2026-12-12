@@ -71,6 +71,16 @@ const fromBaseUnits = (v: unknown, decimals: number): number | null => {
  */
 const EVERYTHING = ((1n << 127n) - 1n).toString();
 const isEverything = (v: unknown) => (typeof v === 'number' ? String(v) : asString(v)) === EVERYTHING;
+/**
+ * The record's own summary, only when it reads like a sentence for a person.
+ * Operation names ("invoke_contract") and other snake_case identifiers are not
+ * copy: callers fall back to a translated label.
+ */
+export const readableSummary = (summary: string | null | undefined): string | null => {
+  const text = summary?.trim();
+  if (!text || /_/.test(text) || !/\s/.test(text)) return null;
+  return text;
+};
 const shortAddress = (address: string | null) => (address ? `${address.slice(0, 4)}…${address.slice(-4)}` : null);
 
 /**
@@ -219,10 +229,13 @@ const isTransitLeg = (item: ActivityItem, items: ActivityItem[]) => {
   return false;
 };
 
+/** The list without the moves that only fed another row of it. */
+export const dropTransitLegs = (items: ActivityItem[]) => items.filter((item) => !isTransitLeg(item, items));
+
 /** The movements in a page of history, in the order the history gives them. */
-export const describeRecords = (records: TxHistoryRecord[], walletAddress: string, context: ActivityContext) => {
-  const items = records
-    .map((record) => describeRecord(record, walletAddress, context))
-    .filter((item): item is ActivityItem => item !== null);
-  return items.filter((item) => !isTransitLeg(item, items));
-};
+export const describeRecords = (records: TxHistoryRecord[], walletAddress: string, context: ActivityContext) =>
+  dropTransitLegs(
+    records
+      .map((record) => describeRecord(record, walletAddress, context))
+      .filter((item): item is ActivityItem => item !== null),
+  );

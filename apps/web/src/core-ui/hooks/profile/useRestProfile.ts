@@ -25,7 +25,10 @@ export const useRestProfile = () => {
 
       return {
         success: data?.status === 'success',
-        message: data?.message,
+        message: data?.message as string | undefined,
+        // Set by `authFetch` when the session login itself failed (and why).
+        code: data?.code as string | undefined,
+        reason: data?.reason as string | undefined,
       };
     },
     [networkName, walletAddress]

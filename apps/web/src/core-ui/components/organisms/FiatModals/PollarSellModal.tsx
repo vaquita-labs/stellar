@@ -2,7 +2,7 @@
 
 import { awaitUsdcCredit, readUsdcBalance } from '@/networks/stellar/blendDirect';
 import { passiveWithdraw } from '@/networks/stellar/vaultDirect';
-import { payableAmount, withdrawRequestAmount } from '@/networks/stellar/withdrawAmounts';
+import { payableAmount } from '@/networks/stellar/withdrawAmounts';
 import { Spinner } from '@heroui/react';
 import { RampWidget, usePollar } from '@pollar/react';
 import { useEffect, useState } from 'react';
@@ -105,7 +105,7 @@ export function PollarSellModal({ open, country, onOpenChange, onBack }: PollarS
       balanceBefore = await readUsdcBalance(walletAddress, token.decimals);
       ({ hash } = await passiveWithdraw({
         address: walletAddress,
-        amount: withdrawRequestAmount(sendAmount, token.decimals, { hasPaymentLeg: !withdrawAll }),
+        amount: sendAmount,
         decimals: token.decimals,
         withdrawAll,
         flowKind: 'external_out',

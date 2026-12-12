@@ -148,3 +148,15 @@ export async function ensureWalletAddress(client: EnsureWalletClient): Promise<v
   const refresh = client.refreshWalletState;
   await waitForWalletReady(client, WALLET_READY_WAIT_MS, refresh ? { refresh: () => refresh() } : undefined);
 }
+
+/**
+ * How often to re-read the wallet's readiness while the screen says "being
+ * created", or null when there is nothing to wait for. The SDK watches the
+ * account for about a minute and then stops, so a slow creation would leave the
+ * notice on screen for minutes after the account existed on the network.
+ */
+export const WALLET_READINESS_POLL_MS = 3_000;
+
+export function walletReadinessPollMs(provisioning: WalletProvisioning | null | undefined): number | null {
+  return provisioning === 'CREATING' || provisioning === 'NONE' ? WALLET_READINESS_POLL_MS : null;
+}

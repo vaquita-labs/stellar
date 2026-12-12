@@ -4,6 +4,7 @@ import { clientEnv } from '@/core-ui/config/clientEnv';
 import { useConfigStore } from '@/core-ui/stores';
 import { authFetch } from '@/networks/stellar/walletSession';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Notas de versión: el popup de "qué hay de nuevo".
@@ -30,6 +31,11 @@ export interface ReleaseNote {
   body: string;
   /** Puede venir vacío o faltar entero (notas anteriores a la columna). */
   translations?: ReleaseNoteTranslations;
+  /**
+   * Idioma en el que vienen `title` y `body`: el pedido si la nota tiene
+   * traducción completa, si no el original (es). Falta en respuestas viejas.
+   */
+  language?: string;
   publishedAt: string | null;
   imageIds: string[];
 }
@@ -53,12 +59,29 @@ export const resolveReleaseNoteText = (
   return translated ?? { title: note.title, body: note.body };
 };
 
+const primaryLanguage = (language: string | null | undefined) => (language ?? '').toLowerCase().split('-')[0] ?? '';
+
+/**
+ * Si la nota se puede leer en el idioma de la app: el servidor dice en qué
+ * idioma la mandó; una respuesta vieja sin ese dato se deduce de las
+ * traducciones (el original está en español).
+ */
+export const isReleaseNoteInLanguage = (note: ReleaseNote, language: string | null | undefined): boolean => {
+  const primary = primaryLanguage(language);
+  if (note.language) return primaryLanguage(note.language) === primary;
+  if (primary === 'es') return true;
+  return (TRANSLATED_LANGUAGES as readonly string[]).includes(primary)
+    ? !!note.translations?.[primary as TranslatedLanguage]
+    : false;
+};
+
 const BASE = () => `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/release-notes`;
 
 /** URL pública de una imagen del carrusel: la sirve la API, no el optimizador. */
 export const releaseNoteImageUrl = (id: string) => `${BASE()}/images/${id}`;
 
-const latestKey = (walletAddress?: string | null) => ['release-note-latest', walletAddress] as const;
+const latestKey = (walletAddress?: string | null, language?: string) =>
+  ['release-note-latest', walletAddress, language] as const;
 
 /** Lo que devuelve `GET /release-notes/latest`: el disparador y la pila. */
 export interface ReleaseNoteFeed {
@@ -98,11 +121,15 @@ async function unwrap<T>(response: Response): Promise<T> {
  */
 export const useReleaseNote = (enabled = true) => {
   const { walletAddress } = useConfigStore();
+  const { i18n } = useTranslation();
+  const language = primaryLanguage(i18n.language);
 
   return useQuery<ReleaseNoteFeed>({
-    queryKey: latestKey(walletAddress),
+    queryKey: latestKey(walletAddress, language),
     queryFn: async () => {
-      const response = await authFetch(`${BASE()}/latest`, { method: 'GET' }, walletAddress!);
+      // El idioma de la app, para que la API mande cada nota en él cuando exista la traducción.
+      const query = language ? `?lang=${encodeURIComponent(language)}` : '';
+      const response = await authFetch(`${BASE()}/latest${query}`, { method: 'GET' }, walletAddress!);
       const data = await unwrap<{ note: ReleaseNote | null; notes?: ReleaseNote[] }>(response);
       return { note: data.note ?? null, notes: data.notes ?? [] };
     },
@@ -124,6 +151,7 @@ export const useReleaseNote = (enabled = true) => {
  */
 export const useAckReleaseNote = () => {
   const { walletAddress } = useConfigStore();
+  const { i18n } = useTranslation();
   const queryClient = useQueryClient();
 
   return useMutation<void, Error, number>({
@@ -136,7 +164,7 @@ export const useAckReleaseNote = () => {
       // Sólo se apaga el disparador. `notes` queda igual: es la pila que el
       // usuario está mirando en este momento y borrarla le vaciaría el popup
       // por debajo de las manos.
-      queryClient.setQueryData<ReleaseNoteFeed>(latestKey(walletAddress), (old) =>
+      queryClient.setQueryData<ReleaseNoteFeed>(latestKey(walletAddress, primaryLanguage(i18n.language)), (old) =>
         old ? { ...old, note: null } : { note: null, notes: [] },
       );
     },

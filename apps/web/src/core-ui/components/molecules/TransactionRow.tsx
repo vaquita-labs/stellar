@@ -49,8 +49,9 @@ export function TransactionRow({ transaction, onPress }: { transaction: AppTrans
         ? t('transactions.row.toPosition', 'For {{term}}', { term })
         : t('transactions.row.fromPosition', '{{term}} term', { term });
 
-  // A transfer keeps the money inside Vaquita: no sign, neutral color.
-  const sign = failed || kind === 'move' ? '' : kind === 'deposit' ? '−' : '+';
+  // Moving money into the user's own savings or a term keeps it theirs: no
+  // sign, neutral color. Only money coming back out of a term reads as a plus.
+  const sign = failed || kind !== 'withdraw' ? '' : '+';
   const amountColor = failed ? 'text-gray-400 line-through' : kind === 'withdraw' ? 'text-success' : 'text-black';
 
   return (

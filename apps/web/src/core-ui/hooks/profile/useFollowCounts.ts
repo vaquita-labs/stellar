@@ -23,6 +23,8 @@ export const useFollowCounts = () => {
     queryFn: async () => {
       const data = await getJson<FollowCountsResponseDTO>(
         `/follows/wallet/${walletAddress}/counts`,
+        undefined,
+        walletAddress,
       );
       return (
         data ?? {

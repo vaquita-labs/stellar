@@ -9,7 +9,7 @@ import {
 } from '@/networks/stellar/blendDirect';
 import { TxPendingError } from '@/networks/stellar/pollarError';
 import type { passiveWithdraw } from '@/networks/stellar/vaultDirect';
-import { payableAmount, withdrawRequestAmount } from '@/networks/stellar/withdrawAmounts';
+import { payableAmount } from '@/networks/stellar/withdrawAmounts';
 import { WithdrawPaymentError, type PendingWithdrawPayment } from '@/networks/stellar/withdrawError';
 
 /**
@@ -105,9 +105,7 @@ export async function payOutboundFromSavings(input: OutboundPayInput, deps: Outb
   }
 
   const balanceBefore = await deps.readUsdcBalance(input.walletAddress, input.decimals);
-  const request = withdrawRequestAmount(input.amount, input.decimals, {
-    hasPaymentLeg: !input.withdrawAll,
-  });
+  const request = input.amount;
 
   // A withdraw that throws never reached a payment. Rethrow it unchanged so the
   // screen can offer a real retry instead of a "finish the payment" path.

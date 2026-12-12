@@ -555,7 +555,9 @@ export function CardModal({ open, onOpenChange }: CardModalProps) {
       : card
         ? (card.nickname ?? t('wallet.card.yourCard'))
         : t('wallet.card.title');
-  const cardLabel = provider ? (provider.cardLabel ?? t('wallet.card.providerCard', { name: provider.name })) : '';
+  // The card is Vaquita's own name in the app language. The provider's `cardLabel`
+  // arrives in English ("Vaquita's card") and was pasted into translated sentences.
+  const cardLabel = t('wallet.card.vaquitaCard');
 
   let footer: ReactNode = null;
   if (!loading && provider?.available && stage === 'steps') {
@@ -628,7 +630,7 @@ export function CardModal({ open, onOpenChange }: CardModalProps) {
         {/* The platform's steps, then the provider sign-up. */}
         {!loading && provider?.available && stage === 'steps' && (
           <>
-            <p className="text-sm text-black">{t('wallet.card.intro', { card: cardLabel })}</p>
+            <p className="text-sm text-black">{t('wallet.card.intro')}</p>
             {requirements && requirements.total > 0 && (
               <Note>{t('wallet.card.stepsProgress', { done: requirements.completed, total: requirements.total })}</Note>
             )}

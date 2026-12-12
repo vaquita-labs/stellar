@@ -333,7 +333,7 @@ export function HomeDashboard({ actions }: { actions?: ReactNode }) {
             </span>
             {/* Idle USDC in the wallet: informative only, not part of the balance above. */}
             {walletUsdc !== null && walletUsdc > MIN_IDLE_USDC && (
-              <span className="text-xs font-medium text-gray-500">
+              <span className="text-sm font-semibold text-black/70">
                 {t('dashboard.inWallet', '+ {{amount}} in your wallet', {
                   amount: maskAmount(money(walletUsdc), hideBalance),
                 })}
@@ -394,8 +394,11 @@ export function HomeDashboard({ actions }: { actions?: ReactNode }) {
                     >
                       <div className="flex w-full flex-1 flex-col items-center justify-end gap-1">
                         {!bar.ghost && (
-                          <span className="whitespace-nowrap text-[9px] font-semibold text-black tabular-nums">
-                            {hideBalance ? '••' : money(bar.earned)}
+                          <span
+                            className="whitespace-nowrap text-[9px] font-semibold text-black tabular-nums"
+                            title={bar.estimated ? t('dashboard.earningsEstimated') : undefined}
+                          >
+                            {hideBalance ? '••' : `${bar.estimated ? '≈ ' : ''}${money(bar.earned)}`}
                           </span>
                         )}
                         <motion.div

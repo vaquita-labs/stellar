@@ -7,7 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 /**
- * Which countries Pollar can ramp in a direction with OUR credentials.
+ * Which countries Pollar can ramp in a direction with OUR credentials AND that
+ * the app can complete (see `isStellarUsdcRoute`).
  *
  * The provider publishes the routes and they change without a redeploy, so
  * asking is more faithful than a build flag. It also covers testnet, where no
@@ -15,9 +16,27 @@ import { useCallback } from 'react';
  * a country the user could enter only to buy nothing.
  */
 
-/** Upper-case ISO codes, without repeats or blanks. */
+/**
+ * The one rule for "the app can complete this ramp": the route moves USDC on
+ * Stellar, the only asset Vaquita holds. The deposit screen (`PollarBuyModal`)
+ * looks for its route with this same predicate, so a country offered in the
+ * picker is a country that screen can open: the provider listing a corridor
+ * (Peru, hosted checkout, another asset) is not enough on its own.
+ */
+export function isStellarUsdcRoute(route: RampRoute): boolean {
+  return route.asset?.chain === 'STELLAR' && route.asset?.code?.toUpperCase() === 'USDC';
+}
+
+/** The routes of one country that the app can complete, trimmed and case-insensitive on the code. */
+export function appRoutesForCountry(routes: RampRoute[] | null | undefined, country: string): RampRoute[] {
+  const code = country.trim().toUpperCase();
+  return (routes ?? []).filter((r) => r.fiat?.country?.trim().toUpperCase() === code && isStellarUsdcRoute(r));
+}
+
+/** Upper-case ISO codes of the countries the app can really ramp in, without repeats or blanks. */
 export function rampCountryCodes(routes: RampRoute[] | null | undefined): string[] {
-  const codes = rampCountries(routes ?? [])
+  const usable = (routes ?? []).filter(isStellarUsdcRoute);
+  const codes = rampCountries(usable)
     .map(({ country }) => country?.trim().toUpperCase())
     .filter((code): code is string => !!code);
   return [...new Set(codes)];

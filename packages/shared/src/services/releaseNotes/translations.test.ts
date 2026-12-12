@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseReleaseNoteTranslations, resolveReleaseNoteText } from './index';
+import {
+  localizeReleaseNote,
+  missingReleaseNoteLanguages,
+  parseReleaseNoteTranslations,
+  resolveReleaseNoteText,
+} from './index';
 
 const note = { title: 'Puente USDC', body: 'Mové USDC entre Base y Stellar.' };
 
@@ -83,5 +88,38 @@ describe('resolveReleaseNoteText', () => {
 
   it('falls back when the note carries no translations field at all', () => {
     expect(resolveReleaseNoteText(note, 'en')).toEqual(note);
+  });
+});
+
+describe('localizeReleaseNote', () => {
+  const stored = {
+    id: 1,
+    title: 'Puente USDC',
+    body: 'Mové USDC entre Base y Stellar.',
+    translations: { en: { title: 'USDC bridge', body: 'Move USDC.' } },
+    language: 'es' as const,
+    publishedAt: null,
+    imageIds: [],
+  };
+
+  it('returns the requested language when a complete translation exists, and says so', () => {
+    const out = localizeReleaseNote(stored, 'en-GB');
+    expect(out).toMatchObject({ title: 'USDC bridge', body: 'Move USDC.', language: 'en' });
+  });
+
+  it('falls back to the source language, and says so, when the language has no translation', () => {
+    expect(localizeReleaseNote(stored, 'pt')).toMatchObject({ title: 'Puente USDC', language: 'es' });
+    expect(localizeReleaseNote({ ...stored, translations: {} }, 'en')).toMatchObject({ title: 'Puente USDC', language: 'es' });
+  });
+
+  it('answers in the source language for an unsupported or missing request', () => {
+    expect(localizeReleaseNote(stored, 'it').language).toBe('es');
+    expect(localizeReleaseNote(stored, undefined).language).toBe('es');
+    expect(localizeReleaseNote(stored, 'es').language).toBe('es');
+  });
+
+  it('lists the shipped languages a note still lacks', () => {
+    expect(missingReleaseNoteLanguages(stored)).toEqual(['pt']);
+    expect(missingReleaseNoteLanguages({ translations: {} })).toEqual(['en', 'pt']);
   });
 });

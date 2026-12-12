@@ -1,19 +1,26 @@
 'use client';
 
 import Image from 'next/image';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiClock, FiCreditCard, FiRefreshCw, FiShoppingBag, FiZap } from 'react-icons/fi';
+import { useCardsEnabled } from '../../../hooks/useCardsEnabled';
+import { CardModal } from '../../organisms/CardModal';
 import { PageLayout } from '../../molecules/PageLayout';
 import { PressableButton } from '../../molecules/PressableButton';
 
 /**
- * The Cards tab: what the Vaquita card is, drawn before anyone has one. The
- * card is not open yet, so the button is a disabled "Coming soon"; when it
- * opens, the request (identity, provider steps, the card once issued, its
- * balance and movements) is `CardModal`, opened from that button.
+ * The Cards tab: what the Vaquita card is, drawn before anyone has one.
+ *
+ * Whether the card exists is `useCardsEnabled`, the same state that shows or
+ * hides the Card entry in Settings > Wallet, so the two screens cannot disagree.
+ * Off, the button is a disabled "Coming soon". On, it opens `CardModal`
+ * (identity, provider steps, the card once issued, its balance and movements).
  */
 export function CardsPage() {
   const { t } = useTranslation();
+  const cardsEnabled = useCardsEnabled();
+  const [cardOpen, setCardOpen] = useState(false);
 
   const perks = [
     {
@@ -107,22 +114,35 @@ export function CardsPage() {
         ))}
       </div>
 
-      <div className="mt-auto pt-2">
-        {/* Disabled, but it must still read: the stock disabled look fades the
-            whole button to half opacity and the label ends up grey on pale
-            green. Here only the fill and border are softened and the label
-            stays solid black. */}
-        <PressableButton
-          variant="success"
-          size="md"
-          fullWidth
-          disabled
-          className="disabled:opacity-100! bg-success/45! border-[#018222]/40! md:text-base"
-        >
-          <FiClock className="h-4 w-4 md:h-5 md:w-5" />
-          {t('cardsPage.comingSoon', 'Coming soon')}
-        </PressableButton>
+      <div className="mt-auto flex flex-col gap-2 pt-2">
+        {cardsEnabled ? (
+          <>
+            <PressableButton variant="success" size="md" fullWidth className="md:text-base" onClick={() => setCardOpen(true)}>
+              <FiCreditCard className="h-4 w-4 md:h-5 md:w-5" />
+              {t('cardsPage.cta', 'Get my card')}
+            </PressableButton>
+            <p className="text-center text-xs text-gray-500">
+              {t('cardsPage.note', 'If you already have one, this opens your card.')}
+            </p>
+          </>
+        ) : (
+          /* Disabled, but it must still read: the stock disabled look fades the
+             whole button to half opacity and the label ends up grey on pale
+             green. Here only the fill and border are softened and the label
+             stays solid black. */
+          <PressableButton
+            variant="success"
+            size="md"
+            fullWidth
+            disabled
+            className="disabled:opacity-100! bg-success/45! border-[#018222]/40! md:text-base"
+          >
+            <FiClock className="h-4 w-4 md:h-5 md:w-5" />
+            {t('cardsPage.comingSoon', 'Coming soon')}
+          </PressableButton>
+        )}
       </div>
+      {cardsEnabled && <CardModal open={cardOpen} onOpenChange={() => setCardOpen(false)} />}
     </PageLayout>
   );
 }

@@ -9,7 +9,7 @@ import {
   sendError,
   sendSuccess,
 } from '@vaquita/shared';
-import { getSessionWallet, requireSessionWallet, verifySessionToken } from '../../lib/walletAuth';
+import { getOptionalSessionWallet, getSessionWallet, requireSessionWallet } from '../../lib/walletAuth';
 
 /**
  * Legal acceptance (`/legal`).
@@ -44,10 +44,9 @@ const router = Router();
  * body when there is not. Prefers the session so a request that *does* prove
  * control cannot be talked out of it by a mismatched body field.
  */
-const resolveAcceptingWallet = (req: Request): string | null => {
-  const header = req.headers.authorization ?? '';
-  const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null;
-  const sessionWallet = verifySessionToken(token);
+const resolveAcceptingWallet = async (req: Request): Promise<string | null> => {
+  // Revocation-aware: a token that was logged out no longer speaks for its wallet.
+  const sessionWallet = await getOptionalSessionWallet(req);
   if (sessionWallet) return sessionWallet;
 
   const raw = (req.body ?? {}).walletAddress;
@@ -95,7 +94,7 @@ router.get('/status', requireSessionWallet, async (req, res) => {
 });
 
 router.post('/accept', async (req, res) => {
-  const walletAddress = resolveAcceptingWallet(req);
+  const walletAddress = await resolveAcceptingWallet(req);
   const { policyVersion, jurisdictionAttested, locale } = req.body ?? {};
   req.log.info({ walletAddress, policyVersion, jurisdictionAttested }, 'POST /legal/accept');
 

@@ -4,6 +4,7 @@ import { usePollar } from '@pollar/react';
 import { useEffect, useRef } from 'react';
 import { useCosignStore, useDialogClaim } from '../../../stores';
 import { CosignSheet } from './CosignSheet';
+import { visibleRequests } from './cosignSetup';
 
 /**
  * What to do with the approval sheet when the pending-request count changes.
@@ -34,7 +35,9 @@ export function CosignHost() {
   const openCosign = useCosignStore((s) => s.openCosign);
   const closeCosign = useCosignStore((s) => s.closeCosign);
 
-  const count = cosign.pending.length;
+  // Without the assets only one flow needs (ARS): a new user is not asked for them.
+  const wantedAssets = useCosignStore((s) => s.wantedAssets);
+  const count = visibleRequests(cosign.pending, wantedAssets).length;
   const previous = useRef<number | null>(null);
   useEffect(() => {
     const action = cosignSheetAction(previous.current, count);

@@ -1,3 +1,4 @@
+import { authFetch } from '@/networks/stellar/walletSession';
 import { clientEnv } from '@/core-ui/config/clientEnv';
 import { LIVE_QUERY_OPTIONS } from '@/core-ui/config/queryFreshness';
 import { useConfigStore } from '@/core-ui/stores';
@@ -9,8 +10,10 @@ export const useProfileRewards = () => {
   return useQuery<ProfileRewardsResponseDTO>({
     queryKey: ['profile', network?.networkName, walletAddress, 'profile-rewards'],
     queryFn: async () => {
-      const response = await fetch(
-        `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/profile/wallet/${walletAddress}/rewards`
+      const response = await authFetch(
+        `${clientEnv.NEXT_PUBLIC_SERVICES_URL}/api/v1/profile/wallet/${walletAddress}/rewards`,
+        { method: 'GET' },
+        walletAddress!,
       );
       const data = await response.json();
 

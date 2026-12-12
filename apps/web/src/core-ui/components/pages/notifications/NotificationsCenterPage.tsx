@@ -27,6 +27,7 @@ import {
   useDepositsComplete,
 } from '../../../hooks';
 import { AppTransaction, buildTransactions } from '../../../helpers/transactions';
+import { notificationBadgeKey } from '../../../helpers/notificationBadge';
 import { notificationMovementId } from '../../../helpers/notificationMovement';
 import { useConfigStore } from '../../../stores';
 import { PageLayout, WithHydrated } from '../../molecules';
@@ -171,12 +172,28 @@ function NotificationItem({
 
   // Unknown keys (e.g. a newer backend) fall back to a generic copy instead of
   // leaking raw i18n keys.
+  // The feed stores the badge's English catalog name; show it under the name the
+  // achievements screen translates it to (by key), for stored notifications too.
+  let shownParams = params;
+  if (messageKey === 'achievementUnlocked') {
+    const items = i18n.getResourceBundle('en', 'translation')?.achievements?.items as
+      | Record<string, { title?: string }>
+      | undefined;
+    const englishTitles = Object.fromEntries(
+      Object.entries(items ?? {}).flatMap(([key, item]) => (item?.title ? [[key, item.title]] : [])),
+    );
+    const badgeKey = notificationBadgeKey({ params, link: notification.link }, englishTitles);
+    if (badgeKey) {
+      shownParams = { ...params, name: t(`achievements.items.${badgeKey}.title`, String(params.name ?? '')) };
+    }
+  }
+
   const title = t(`notificationsCenter.messages.${messageKey}.title`, {
-    ...params,
+    ...shownParams,
     defaultValue: t('notificationsCenter.messages.generic.title', 'Notification'),
   });
   const body = t(`notificationsCenter.messages.${messageKey}.body`, {
-    ...params,
+    ...shownParams,
     defaultValue: '',
   });
 

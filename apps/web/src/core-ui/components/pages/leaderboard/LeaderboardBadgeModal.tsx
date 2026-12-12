@@ -1,6 +1,7 @@
 'use client';
 
 import { stellarExpertTxUrl } from '@/networks/stellar/helpers';
+import { formatDate } from '@/core-ui/helpers/dates';
 import Image from 'next/image';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,13 +18,6 @@ interface LeaderboardBadgeModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
-const formatDate = (iso?: string) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-};
-
 /**
  * Detalle read-only de un logro de OTRO jugador (header del leaderboard):
  * qué significa y cuándo lo desbloqueó. Sin claim/mint/share — eso vive en
@@ -35,7 +29,7 @@ const formatDate = (iso?: string) => {
  * animación de entrada/salida que el resto de la app.
  */
 export function LeaderboardBadgeModal({ badge: badgeProp, txHash, open, onOpenChange }: LeaderboardBadgeModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { network } = useConfigStore();
   // cryptoSavvy del ESPECTADOR (su propio perfil), no del perfil visitado.
   const { data: viewerProfile } = useProfileData();
@@ -69,7 +63,7 @@ export function LeaderboardBadgeModal({ badge: badgeProp, txHash, open, onOpenCh
 
         {badge.date && (
           <span className="inline-flex items-center text-[11px] font-bold uppercase tracking-wider bg-primary/30 text-[#7A3E00] rounded-full px-3 py-1">
-            {formatDate(badge.date)}
+            {formatDate(badge.date, i18n.language)}
           </span>
         )}
 

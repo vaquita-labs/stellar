@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { type RequestHandler, Router } from 'express';
 import {
   type FollowCountsResponseDTO,
   type FollowResponseDTO,
@@ -20,16 +20,22 @@ import {
   sendSuccess,
   unfollowProfile,
 } from '@vaquita/shared';
+import { requireWalletSession } from '../../lib/walletAuth';
 
 const router = Router();
 
-// Single-network + wallet-trust auth, same as the rest of the API: the viewer is
-// identified by the `walletAddress` in the URL, no session/JWT.
+// `requireWalletSession` is typed for a `{ walletAddress }`-only route; this one also carries `:targetWallet`.
+const withTargetWallet = requireWalletSession as unknown as RequestHandler<{ walletAddress: string; targetWallet: string }>;
+
+// Single-network. Every route is keyed by the viewer's own `walletAddress` and
+// requires that wallet's session token (`requireWalletSession`): who someone
+// follows, is followed by or was suggested is private, and an unauthenticated
+// follow/unfollow would let anyone act as another user.
 
 // GET /api/v1/follows/wallet/:walletAddress/search?q=&limit=
 // Lists vaqueros for the friend-search screen, with `isFollowing` resolved
 // against the viewer. An empty `q` returns the newest profiles ("Popular").
-router.get('/wallet/:walletAddress/search', async (req, res) => {
+router.get('/wallet/:walletAddress/search', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   const q = String(req.query?.q ?? '').trim();
   const limitRaw = Number(req.query?.limit);
@@ -52,7 +58,7 @@ router.get('/wallet/:walletAddress/search', async (req, res) => {
 
 // GET /api/v1/follows/wallet/:walletAddress/counts
 // Following + follower counts shown on the /profile stats row.
-router.get('/wallet/:walletAddress/counts', async (req, res) => {
+router.get('/wallet/:walletAddress/counts', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /follows/.../counts');
 
@@ -74,7 +80,7 @@ router.get('/wallet/:walletAddress/counts', async (req, res) => {
 // GET /api/v1/follows/wallet/:walletAddress/following
 // Wallet addresses the viewer currently follows. Seeds per-row Follow buttons
 // (e.g. the leaderboard) so a follow survives a reload.
-router.get('/wallet/:walletAddress/following', async (req, res) => {
+router.get('/wallet/:walletAddress/following', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /follows/.../following');
 
@@ -94,7 +100,7 @@ router.get('/wallet/:walletAddress/following', async (req, res) => {
 
 // GET /api/v1/follows/wallet/:walletAddress/following/list
 // Full profiles the viewer follows — powers the /profile "Following" modal tab.
-router.get('/wallet/:walletAddress/following/list', async (req, res) => {
+router.get('/wallet/:walletAddress/following/list', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /follows/.../following/list');
 
@@ -114,7 +120,7 @@ router.get('/wallet/:walletAddress/following/list', async (req, res) => {
 
 // GET /api/v1/follows/wallet/:walletAddress/followers/list
 // Full profiles that follow the viewer — powers the /profile "Followers" modal tab.
-router.get('/wallet/:walletAddress/followers/list', async (req, res) => {
+router.get('/wallet/:walletAddress/followers/list', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   req.log.info({ walletAddress }, 'GET /follows/.../followers/list');
 
@@ -135,7 +141,7 @@ router.get('/wallet/:walletAddress/followers/list', async (req, res) => {
 // GET /api/v1/follows/wallet/:walletAddress/suggestions?limit=5
 // Friend suggestions for the "Friend suggestions" rail: friends-of-friends
 // first, random fill for the rest.
-router.get('/wallet/:walletAddress/suggestions', async (req, res) => {
+router.get('/wallet/:walletAddress/suggestions', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   const limitRaw = Number(req.query?.limit);
   const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.floor(limitRaw) : 5;
@@ -157,7 +163,7 @@ router.get('/wallet/:walletAddress/suggestions', async (req, res) => {
 // POST /api/v1/follows/wallet/:walletAddress/suggestions/dismiss  body: { targetWallet }
 // "Not interested": persists the dismissal so the suggestions rail never offers
 // `targetWallet` to this viewer again. Idempotent.
-router.post('/wallet/:walletAddress/suggestions/dismiss', async (req, res) => {
+router.post('/wallet/:walletAddress/suggestions/dismiss', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   const targetWallet = String(req.body?.targetWallet ?? '').trim();
   req.log.info({ walletAddress, targetWallet }, 'POST /follows/.../suggestions/dismiss');
@@ -181,7 +187,7 @@ router.post('/wallet/:walletAddress/suggestions/dismiss', async (req, res) => {
 
 // POST /api/v1/follows/wallet/:walletAddress/follow  body: { targetWallet }
 // Makes the viewer follow `targetWallet`. Idempotent.
-router.post('/wallet/:walletAddress/follow', async (req, res) => {
+router.post('/wallet/:walletAddress/follow', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   const targetWallet = String(req.body?.targetWallet ?? '').trim();
   req.log.info({ walletAddress, targetWallet }, 'POST /follows/.../follow');
@@ -205,7 +211,7 @@ router.post('/wallet/:walletAddress/follow', async (req, res) => {
 
 // DELETE /api/v1/follows/wallet/:walletAddress/follow/:targetWallet
 // Makes the viewer unfollow `targetWallet`. Idempotent.
-router.delete('/wallet/:walletAddress/follow/:targetWallet', async (req, res) => {
+router.delete('/wallet/:walletAddress/follow/:targetWallet', withTargetWallet, async (req, res) => {
   const { walletAddress, targetWallet } = req.params;
   req.log.info({ walletAddress, targetWallet }, 'DELETE /follows/.../follow/:targetWallet');
 

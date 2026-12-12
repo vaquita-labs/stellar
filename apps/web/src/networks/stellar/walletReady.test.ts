@@ -7,6 +7,8 @@ import {
   WalletNotReadyError,
   WalletRecoveryRequiredError,
   waitForWalletReady,
+  walletReadinessPollMs,
+  WALLET_READINESS_POLL_MS,
   type WalletProvisioning,
   type WalletReadyClient,
 } from './walletReady';
@@ -115,5 +117,19 @@ describe('sessionSigningBlocked', () => {
 
   it('pide firma cuando no hay nada que lo impida', () => {
     expect(sessionSigningBlocked({ recoveryOpen: false, deviceNotEnrolled: false })).toBe(false);
+  });
+});
+
+describe('walletReadinessPollMs', () => {
+  it('sigue leyendo mientras la cuenta se crea (el SDK deja de mirar al minuto)', () => {
+    expect(walletReadinessPollMs('CREATING')).toBe(WALLET_READINESS_POLL_MS);
+    expect(walletReadinessPollMs('NONE')).toBe(WALLET_READINESS_POLL_MS);
+  });
+
+  it('no consulta cuando ya está lista, falló o no hay dato', () => {
+    expect(walletReadinessPollMs('READY')).toBeNull();
+    expect(walletReadinessPollMs('FAILED')).toBeNull();
+    expect(walletReadinessPollMs(undefined)).toBeNull();
+    expect(walletReadinessPollMs(null)).toBeNull();
   });
 });

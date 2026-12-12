@@ -36,6 +36,7 @@ import {
   type RewardResponseDTO,
 } from '../../types';
 import { getRewardsConfig } from '../project-config';
+import { resolveProfileLanguage } from '../releaseNotes';
 import { REWARD_REASON_DAILY_CHECKIN, REWARD_REASON_SHOP_PURCHASE } from './constants';
 import { friendlyStandardMap, mapTemplateInventory } from './map-template';
 import { evaluateRule } from './rules';
@@ -655,7 +656,7 @@ export const toProfileResponseDTO = (
     homeTourCompleted: profile.home_tour_completed ?? false,
     cryptoSavvy: profile.crypto_savvy ?? false,
     legalAcceptedVersion,
-    language: profile.language ?? '',
+    language: resolveProfileLanguage(profile.language),
     currency: profile.currency ?? '',
     notificationPreferences,
     createdAt: profile.created_at ?? '',
@@ -1327,7 +1328,8 @@ export const claimAchievement = async (profileId: number, key: Achievement) => {
             walletAddress: profile.walletAddress,
             type: 'reward',
             messageKey: 'achievementUnlocked',
-            params: { name: achievement?.name ?? key },
+            // `key` lets the client show the badge under its translated name; `name` is the English catalog text.
+            params: { name: achievement?.name ?? key, key },
             // `?badge=` opens that badge on arrival instead of the whole grid.
             link: `/profile/achievements?badge=${encodeURIComponent(key)}`,
             dedupeKey: `achievement-${profileId}-${key}`,

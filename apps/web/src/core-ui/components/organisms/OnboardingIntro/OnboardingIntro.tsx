@@ -155,12 +155,12 @@ export function OnboardingIntro({ onFinish }: OnboardingIntroProps) {
 
       {/* Navigation */}
       <div className="w-full max-w-md flex items-center gap-3">
-        {index > 0 ? (
+        {/* Sin "Back" en la primera diapositiva no se reserva su ancho: el
+            botón principal ocupa toda la fila y queda centrado. */}
+        {index > 0 && (
           <Button type="white" onPress={handleBack}>
             {t('common.back')}
           </Button>
-        ) : (
-          <div className="w-[72px]" />
         )}
         <Button type="primary" wFull onPress={handleNext} className="flex-1">
           {isLast ? t('onboarding.intro.letsStart', "Let's start") : t('common.next')}

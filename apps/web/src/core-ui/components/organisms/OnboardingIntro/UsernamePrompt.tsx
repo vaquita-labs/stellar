@@ -10,12 +10,13 @@ import {
   isWalletRecoveryRequired,
   waitForWalletReady,
   WALLET_READY_WAIT_MS,
-  WalletNotReadyError,
 } from '@/networks/stellar/walletReady';
 import { NICKNAME_MIN_LENGTH, NICKNAME_NEW_MAX_LENGTH, sanitizeNewNickname } from '../../../helpers';
 import { useRestProfile } from '../../../hooks';
-import { openCosign } from '../../../stores';
+import { openCosign, openWalletRecovery, useWalletRecoveryStore } from '../../../stores';
 import { Button } from '../../atoms';
+import { Notice } from '../../molecules/Notice';
+import { nicknameSaveVerdict, shouldResumeHeldSave } from './usernameSave';
 
 interface UsernamePromptProps {
   onDone: () => void;
@@ -32,59 +33,121 @@ export function UsernamePrompt({ onDone }: UsernamePromptProps) {
   const [nickname, setNickname] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<AvailabilityStatus>('idle');
+  // Why the last save did not finish, said on screen (never only in a toast
+  // that disappears): the recovery sheet is the next step, the sign-in was not
+  // confirmed, or the wallet did not answer in time.
+  const [failure, setFailure] = useState<'recovery' | 'declined' | 'unavailable' | null>(null);
   // A new email login returns before the Stellar account exists. Saving now
   // would sign a challenge the network refuses, and the sheet would report
   // "Authentication required" as if the vaquitag itself had failed.
-  const walletPreparing = wallet?.provisioning === 'CREATING';
+  const provisioning = wallet?.provisioning;
+  const walletPreparing = provisioning === 'CREATING';
+
+  // PollarBridge keeps re-reading the wallet's state while it says "creating", so
+  // this notice goes away as soon as the account is ready.
 
   // Para descartar respuestas de checks viejos (race conditions)
   const requestIdRef = useRef(0);
-  // The name the user already accepted, held while they add the first recovery
-  // method. Signing is refused until that exists, and the recovery screen is
-  // the next step, so the refusal is not a failed save.
-  const heldForRecovery = useRef<string | null>(null);
+  // The name the user already accepted, held while something outside this
+  // screen finishes (the first recovery method, the wallet's creation). It is
+  // saved by itself when that is done.
+  const heldName = useRef<string | null>(null);
   const wasRecoveryLocked = useRef(recoveryLocked);
-  const saveNicknameRef = useRef(saveNickname);
-  const onDoneRef = useRef(onDone);
-  saveNicknameRef.current = saveNickname;
-  onDoneRef.current = onDone;
+  const recoveryOpen = useWalletRecoveryStore((s) => s.open);
+  const wasRecoveryOpen = useRef(recoveryOpen);
+  const saveRef = useRef<(name: string) => Promise<void>>(async () => {});
 
   const trimmed = nickname.trim();
 
+  const save = async (name: string) => {
+    setSaving(true);
+    setFailure(null);
+    try {
+      const client = getClient();
+      // Read the wallet fresh instead of trusting the last value the SDK pushed:
+      // after its watch gave up it can say "creating" for an account that exists.
+      const provisioningNow = (await client.refreshWalletState().catch(() => null)) ?? client.getWallet()?.provisioning;
+      // The nickname endpoint needs a signature. A co-signed account cannot
+      // sign until this device approves its creation, and that request is easy
+      // to miss: Pollar only lists it once, at login. Surface it and wait,
+      // instead of posting the name with no session.
+      if (provisioningNow === 'CREATING' || provisioningNow === 'NONE') {
+        let pending = await client.cosign.pending().catch(() => []);
+        if (pending.length === 0 && provisioningNow === 'CREATING') {
+          await client.createWallet().catch(() => undefined);
+          pending = await client.cosign.pending().catch(() => []);
+        }
+        if (pending.length > 0) openCosign();
+        await waitForWalletReady(client, pending.length > 0 ? 180_000 : WALLET_READY_WAIT_MS, {
+          refresh: () => client.refreshWalletState(),
+        });
+      }
+
+      const result = await saveNickname({ nickname: name });
+      const verdict = nicknameSaveVerdict(result);
+      if (verdict === 'saved') {
+        heldName.current = null;
+        toast.success(t('onboarding.username.savedToast', 'Username saved'), { timeout: 3000 });
+        onDone();
+        return;
+      }
+      if (verdict === 'recovery' || verdict === 'unavailable') heldName.current = name;
+      if (verdict === 'recovery' || verdict === 'declined' || verdict === 'unavailable') {
+        setFailure(verdict);
+        return;
+      }
+      toast.danger(t('onboarding.username.saveErrorToast', 'Could not save username'), {
+        description: result.message,
+        timeout: 4000,
+      });
+      if (verdict === 'taken') setStatus('taken');
+    } catch (error) {
+      if (isWalletRecoveryRequired(error)) {
+        heldName.current = name;
+        setFailure('recovery');
+        return;
+      }
+      // The wallet did not become ready in time, or anything unexpected: the
+      // name is kept and saved by itself once the wallet is ready; Try again
+      // does it right away.
+      console.warn('[username] could not save the vaquitag', error);
+      heldName.current = name;
+      setFailure('unavailable');
+    } finally {
+      setSaving(false);
+    }
+  };
+  // Latest `save` for the effects below. Declared before them, so it runs first.
+  useEffect(() => {
+    saveRef.current = save;
+  });
+
+  // The recovery sheet closed (or the wallet got its first recovery method)
+  // with the name held: save it now, no second Continue needed.
   useEffect(() => {
     const unlocked = wasRecoveryLocked.current && !recoveryLocked;
     wasRecoveryLocked.current = recoveryLocked;
-    const held = heldForRecovery.current;
-    if (!unlocked || !held) return;
-    heldForRecovery.current = null;
-    let cancelled = false;
-    setSaving(true);
-    void (async () => {
-      try {
-        const { success, message } = await saveNicknameRef.current({ nickname: held });
-        if (cancelled) return;
-        if (success) {
-          toast.success(t('onboarding.username.savedToast', 'Username saved'), { timeout: 3000 });
-          onDoneRef.current();
-          return;
-        }
-        if (isWalletRecoveryRequired(message)) {
-          heldForRecovery.current = held;
-          return;
-        }
-        toast.danger(t('onboarding.username.saveErrorToast', 'Could not save username'), {
-          description: message,
-          timeout: 4000,
-        });
-        if (/already in use/i.test(message ?? '')) setStatus('taken');
-      } finally {
-        if (!cancelled) setSaving(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [recoveryLocked, t]);
+    const closed = shouldResumeHeldSave(heldName.current, wasRecoveryOpen.current, recoveryOpen);
+    wasRecoveryOpen.current = recoveryOpen;
+    const held = heldName.current;
+    // Closed with the wallet still locked: saving again would only reopen the
+    // recovery sheet, so the notice and its button wait for the user instead.
+    if (held && (unlocked || (closed && !recoveryLocked))) void saveRef.current(held);
+  }, [recoveryLocked, recoveryOpen]);
+
+  // The account finished being created while a failed save waited for it: only
+  // the moment it turns READY counts, so a wallet that was already ready never
+  // loops the save.
+  const wasReady = useRef(provisioning === 'READY');
+  const failureRef = useRef(failure);
+  useEffect(() => {
+    failureRef.current = failure;
+  }, [failure]);
+  useEffect(() => {
+    const justBecameReady = !wasReady.current && provisioning === 'READY';
+    wasReady.current = provisioning === 'READY';
+    if (justBecameReady && heldName.current && failureRef.current === 'unavailable') void saveRef.current(heldName.current);
+  }, [provisioning]);
 
   // Debounce de la verificación de disponibilidad contra el backend
   useEffect(() => {
@@ -117,63 +180,15 @@ export function UsernamePrompt({ onDone }: UsernamePromptProps) {
   }, [trimmed, checkNicknameAvailability]);
 
   const canSave = status === 'available' && !saving;
+  const retrying = failure !== null && failure !== 'recovery';
 
   const handleSubmit = async () => {
-    if (!canSave) return;
-    setSaving(true);
-    try {
-      const client = getClient();
-      const provisioning = client.getWallet()?.provisioning;
-      // The nickname endpoint needs a signature. A co-signed account cannot
-      // sign until this device approves its creation, and that request is easy
-      // to miss: Pollar only lists it once, at login. Surface it and wait,
-      // instead of posting the name with no session.
-      if (provisioning === 'CREATING' || provisioning === 'NONE') {
-        let pending = await client.cosign.pending().catch(() => []);
-        if (pending.length === 0 && provisioning === 'CREATING') {
-          await client.createWallet().catch(() => undefined);
-          pending = await client.cosign.pending().catch(() => []);
-        }
-        if (pending.length > 0) openCosign();
-        await waitForWalletReady(client, pending.length > 0 ? 180_000 : WALLET_READY_WAIT_MS, {
-          refresh: () => client.refreshWalletState(),
-        });
-      }
-
-      const { success, message } = await saveNickname({ nickname: trimmed });
-      if (success) {
-        toast.success(t('onboarding.username.savedToast', 'Username saved'), { timeout: 3000 });
-        onDone();
-      } else if (isWalletRecoveryRequired(message)) {
-        heldForRecovery.current = trimmed;
-      } else {
-        toast.danger(t('onboarding.username.saveErrorToast', 'Could not save username'), {
-          description: message,
-          timeout: 4000,
-        });
-        // Only a real collision marks the name taken. An auth or provisioning
-        // failure used to land here too, so a brand-new account looked like
-        // the vaquitag was unavailable.
-        if (/already in use/i.test(message ?? '')) setStatus('taken');
-      }
-    } catch (error) {
-      if (isWalletRecoveryRequired(error)) {
-        heldForRecovery.current = trimmed;
-        return;
-      }
-      const preparing = error instanceof WalletNotReadyError;
-      toast.danger(t('onboarding.username.saveErrorToast', 'Could not save username'), {
-        description: preparing
-          ? t(
-              'onboarding.username.walletPreparing',
-              'Your wallet is still being created. You can pick a vaquitag now; we save it as soon as the account is ready.',
-            )
-          : ((error as { message?: string })?.message ?? ''),
-        timeout: 5000,
-      });
-    } finally {
-      setSaving(false);
+    if (failure === 'recovery' && heldName.current) {
+      openWalletRecovery();
+      return;
     }
+    if (!canSave && !(failure && heldName.current)) return;
+    await save(heldName.current ?? trimmed);
   };
 
   const helper = (() => {
@@ -259,7 +274,12 @@ export function UsernamePrompt({ onDone }: UsernamePromptProps) {
               value={nickname}
               // Only URL-safe lowercase survives typing: a-z and 0-9. Pasting
               // "@juan" leaves "juan"; the API re-validates on save anyway.
-              onChange={(e) => setNickname(sanitizeNewNickname(e.target.value))}
+              onChange={(e) => {
+                // A new name is a new save: whatever was held for the old one is dropped.
+                heldName.current = null;
+                setFailure(null);
+                setNickname(sanitizeNewNickname(e.target.value));
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSubmit();
               }}
@@ -295,8 +315,40 @@ export function UsernamePrompt({ onDone }: UsernamePromptProps) {
           ) : null}
         </div>
 
-        <Button type="primary" wFull onPress={handleSubmit} isDisabled={!canSave} isLoading={saving} className="mt-2">
-          {t('common.continue')}
+        {failure ? (
+          <Notice tone="warn" className="w-full text-left">
+            <p>
+              {failure === 'recovery'
+                ? t(
+                    'onboarding.username.holdRecovery',
+                    'Your vaquitag is not saved yet. Protect your wallet first and we save it right after.',
+                  )
+                : failure === 'declined'
+                  ? t(
+                      'onboarding.username.saveDeclined',
+                      'Your vaquitag is not saved yet because the sign-in was not confirmed. Try again and confirm it.',
+                    )
+                  : t(
+                      'onboarding.username.saveUnavailable',
+                      'We could not save your vaquitag yet because your wallet is not ready. Nothing was lost. Try again in a moment.',
+                    )}
+            </p>
+          </Notice>
+        ) : null}
+
+        <Button
+          type="primary"
+          wFull
+          onPress={handleSubmit}
+          isDisabled={saving || (!canSave && !failure)}
+          isLoading={saving}
+          className="mt-2"
+        >
+          {failure === 'recovery'
+            ? t('onboarding.username.protectWallet', 'Protect your wallet')
+            : retrying
+              ? t('onboarding.username.tryAgain', 'Try again')
+              : t('common.continue')}
         </Button>
       </div>
     </div>

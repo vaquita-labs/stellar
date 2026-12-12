@@ -37,8 +37,8 @@ export const useToggleFollow = () => {
       if (!walletAddress) throw new Error('No connected wallet');
       // 409 (already following) is an expected no-op on the POST path.
       return isFollowing
-        ? delJson<FollowResponseDTO>(`/follows/wallet/${walletAddress}/follow/${targetWallet}`)
-        : postJson<FollowResponseDTO>(`/follows/wallet/${walletAddress}/follow`, { targetWallet }, [409]);
+        ? delJson<FollowResponseDTO>(`/follows/wallet/${walletAddress}/follow/${targetWallet}`, undefined, walletAddress)
+        : postJson<FollowResponseDTO>(`/follows/wallet/${walletAddress}/follow`, { targetWallet }, [409], walletAddress);
     },
     onMutate: async ({ targetWallet, isFollowing }) => {
       await queryClient.cancelQueries({ queryKey: searchKey });

@@ -1,14 +1,14 @@
 'use client';
 
-import { cosignRefusalMessage, isPollarApiError, type PollarLanguage, transactionErrorMessage } from '@pollar/core';
+import type { PollarLanguage } from '@pollar/core';
 import { usePollar } from '@pollar/react';
 import { Spinner, toast } from '@heroui/react';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { FiFileText, FiKey, FiMail, FiSmartphone } from 'react-icons/fi';
-import { recoveryErrorKind } from '../../../helpers/walletRecoveryError';
+import { knownDeviceLabelKey } from '../../../helpers/walletDeviceLabel';
+import { walletErrorText as errorText } from '../../../helpers/walletErrorText';
 import { useWalletRecoveryStore } from '../../../stores';
 import { AppModal, useModalPresence } from '../../molecules/AppModal';
 import { Notice } from '../../molecules/Notice';
@@ -24,21 +24,6 @@ const INPUT_CLASSES =
   'placeholder:text-gray-400 outline-none focus:border-b-3 transition';
 
 const RESEND_COOLDOWN_SECONDS = 30;
-
-function errorText(err: unknown, language: PollarLanguage, t: TFunction): string {
-  // Never print the provider's raw `turnkey: … (status=…)`; it stays in the console for support.
-  const kind = recoveryErrorKind(err);
-  if (kind) {
-    console.error('[wallet-recovery] provider error', err);
-    return kind === 'otp-invalid'
-      ? t('walletRecovery.errors.otpInvalid', 'The code is not valid or has expired. Request a new one.')
-      : t('walletRecovery.errors.providerRefused', 'The wallet provider could not complete the request. Please try again.');
-  }
-  return (
-    cosignRefusalMessage(err, language) ??
-    transactionErrorMessage(isPollarApiError(err) ? err.code : null, err instanceof Error ? err.message : null, language)
-  );
-}
 
 /** One recovery method: icon, name, what it is for, and its rows underneath. */
 function MethodCard({
@@ -184,6 +169,10 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
 
   const error = actionError ?? query.error;
   const errorMessage = error ? errorText(error, language, t) : null;
+  // The screen never prints the provider's words; support reads them here.
+  useEffect(() => {
+    if (error) console.error('[wallet-recovery] error', error);
+  }, [error]);
 
   const recovery = getClient().cosign.recovery;
   const locked = !!state && state.required && !state.configured;
@@ -197,6 +186,12 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
   const risksPending = locked && selfCustodyRisks && !risksAccepted;
   const lastMethod =
     !!state && state.passkeys.length + (state.email.verified ? 1 : 0) + (state.devices.length >= 2 ? 1 : 0) <= 1;
+  /** The provider's English device names, in the app's language; any other name as it is. */
+  const deviceName = (label: string | null | undefined): string | null => {
+    const key = knownDeviceLabelKey(label);
+    if (!key) return label ?? null;
+    return t(key, label ?? '');
+  };
   const emailAddress = state?.email.address ?? t('walletRecovery.yourEmail', 'your email');
 
   const actionButton = (
@@ -389,6 +384,7 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
                 void run('email-send', async () => {
                   await recovery.startEmail(emailValue.trim());
                   setCodeSent(true);
+                  setResendIn(RESEND_COOLDOWN_SECONDS);
                 });
             }}
           >
@@ -408,6 +404,7 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
                 void run('email-send', async () => {
                   await recovery.startEmail(emailValue.trim());
                   setCodeSent(true);
+                  setResendIn(RESEND_COOLDOWN_SECONDS);
                 }),
               { variant: 'primary', disabled: !emailValue.trim() },
             )}
@@ -425,6 +422,19 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
                   notice: t('walletRecovery.emailConfirmed', 'Email confirmed.'),
                   view: 'overview',
                 }),
+            )}
+            {actionButton(
+              'email-resend',
+              resendIn > 0
+                ? t('walletRecovery.resendIn', 'Resend code in {{seconds}}s', { seconds: resendIn })
+                : t('walletRecovery.resend', 'Resend code'),
+              () =>
+                void run('email-resend', async () => {
+                  await recovery.startEmail(emailValue.trim());
+                  setCode('');
+                  setResendIn(RESEND_COOLDOWN_SECONDS);
+                }),
+              { variant: 'ghost', disabled: resendIn > 0 },
             )}
           </>
         )}
@@ -549,7 +559,7 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
         >
           {(devices?.devices ?? []).map((d) => (
             <div key={d.id} className="flex items-center justify-between gap-3 text-sm text-black">
-              <span className="truncate">{d.label ?? shortKey(d.publicKey)}</span>
+              <span className="truncate">{deviceName(d.label) ?? shortKey(d.publicKey)}</span>
               {d.publicKey.toLowerCase() === thisDeviceKey && (
                 <Tag tone="muted">{t('walletRecovery.thisDevice', 'This device')}</Tag>
               )}
@@ -562,7 +572,7 @@ function RecoveryScreen({ open, onClose }: WalletRecoveryModalProps) {
             >
               <span>
                 {t('walletRecovery.wantsToJoin', '{{label}} wants to join this wallet', {
-                  label: e.label ?? t('walletRecovery.aDevice', 'A device'),
+                  label: deviceName(e.label) ?? t('walletRecovery.aDevice', 'A device'),
                 })}
                 <span className="ml-1 text-xs text-gray-500">{shortKey(e.publicKey)}</span>
               </span>

@@ -285,6 +285,8 @@ router.get('/attachments/:id', requireSessionWallet, async (req, res) => {
     // Five minutes, not a year: visibility can change (a report approved now
     // can be rejected later) and a takedown should mean something.
     res.setHeader('Cache-Control', 'private, max-age=300');
+    // The answer depends on who asks; keep one user's copy from being reused for another.
+    res.setHeader('Vary', 'Authorization');
     // The response is an image and nothing else; refuse to be interpreted as
     // anything a browser might execute.
     res.setHeader('X-Content-Type-Options', 'nosniff');

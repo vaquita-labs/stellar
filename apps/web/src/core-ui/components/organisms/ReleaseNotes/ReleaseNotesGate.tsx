@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useAckReleaseNote, useIsAuthenticated, useReleaseNote } from '../../../hooks';
+import { useTranslation } from 'react-i18next';
+import { type ReleaseNote, isReleaseNoteInLanguage, useAckReleaseNote, useIsAuthenticated, useReleaseNote } from '../../../hooks';
 import { useAutoModalSlot, useDialogClaim } from '../../../stores';
 import { ReleaseNotesModal } from './ReleaseNotesModal';
 
@@ -23,6 +24,12 @@ import { ReleaseNotesModal } from './ReleaseNotesModal';
  *   esta cadena de gates, así que se coordinan por el store y no por
  *   anidamiento.
  *
+ * - Que la nota esté en el idioma de la app. Una nota sin traducción llega en
+ *   español; abrirle un popup en español a quien usa la app en inglés es peor
+ *   que no avisar, así que el disparador y la pila se limitan a las notas que
+ *   se pueden leer en el idioma elegido, y si no hay ninguna no se abre nada
+ *   (y no se acusa: queda pendiente hasta que exista la traducción).
+ *
  * El `done` local es lo que evita el parpadeo: la mutación de acuse ya limpia
  * el cache de forma optimista, pero un refetch en vuelo podría devolver la nota
  * otra vez antes de que el POST llegue.
@@ -38,16 +45,22 @@ export function ReleaseNotesGate() {
   const { data } = useReleaseNote(isAuthenticated && queueClear && !done);
   const ack = useAckReleaseNote();
 
-  const note = data?.note ?? null;
+  const { i18n } = useTranslation();
+  const inLanguage = (n: ReleaseNote) => isReleaseNoteInLanguage(n, i18n.language);
+
+  // Sin traducción, la nota no es disparador en este idioma.
+  const trigger = data?.note ?? null;
+  const note = trigger && inLanguage(trigger) ? trigger : null;
   // La pila no puede quedar vacía cuando hay disparador: si el backend devolvió
   // una nota pendiente pero `notes` llegó vacío (una respuesta vieja, cacheada
-  // antes de que existiera el campo), se muestra esa sola.
-  const notes = data?.notes?.length ? data.notes : note ? [note] : [];
+  // antes de que existiera el campo), se muestra esa sola. Sólo las notas que
+  // se pueden leer en el idioma de la app.
+  const notes = (data?.notes?.length ? data.notes : note ? [note] : []).filter(inLanguage);
 
   // Never over an approval, the recovery screen or a confirmation.
   const mine = useDialogClaim('release-notes', !!note && !done && queueClear);
 
-  if (!note || done || !queueClear || !mine) return null;
+  if (!note || !notes.length || done || !queueClear || !mine) return null;
 
   const close = () => {
     setDone(true);

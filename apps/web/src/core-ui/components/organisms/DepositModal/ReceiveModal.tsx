@@ -191,7 +191,8 @@ export function ReceiveModal({ open, onOpenChange, address, platform, onBack }: 
           </p>
 
           {/* QR de la dirección, en caja blanca redondeada (estilo app). */}
-          <div className="mx-auto w-fit rounded-xl border border-black border-b-2 bg-white p-4">
+          {/* `data-ph-block`: the address drawn as pixels, which text masking cannot hide in session recordings. */}
+          <div data-ph-block className="mx-auto w-fit rounded-xl border border-black border-b-2 bg-white p-4">
             <QRCode value={address || ' '} size={168} bgColor="#ffffff" fgColor="#1a1a1a" className="h-[168px] w-[168px]" />
           </div>
 

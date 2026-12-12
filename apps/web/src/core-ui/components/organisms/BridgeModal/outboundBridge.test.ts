@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { payableAmount, withdrawRequestAmount } from '@/networks/stellar/withdrawAmounts';
+import { payableAmount } from '@/networks/stellar/withdrawAmounts';
 import { TxPendingError } from '@/networks/stellar/pollarError';
 import { WithdrawPaymentError } from '@/networks/stellar/withdrawError';
 import {
@@ -47,10 +47,9 @@ describe('outboundAvailableUsdc', () => {
 });
 
 describe('payOutboundFromSavings', () => {
-  it('withdraws a partial with dust, then pays the requested figure when the credit covers it', async () => {
-    // WITHDRAW_DUST_STR is 0.0001, so a payment leg on 10 asks the vault for 10.0001000.
-    const request = withdrawRequestAmount('10', 7, { hasPaymentLeg: true });
-    expect(request).toBe('10.0001000');
+  it('withdraws exactly the amount, then pays the requested figure when the credit covers it', async () => {
+    // No margin: the vault layer picks the shares whose credit covers 10.
+    const request = '10';
 
     const deps = depsOf();
     const result = await payOutboundFromSavings(freshInput(), deps);
@@ -93,8 +92,7 @@ describe('payOutboundFromSavings', () => {
     // formats that as 0.9999999. The plan's 99999999n was one zero too many.
     const credited = 9999999n;
     expect(payableAmount(credited, '1', 7, { withdrawAll: false })).toBe('0.9999999');
-    const request = withdrawRequestAmount('1', 7, { hasPaymentLeg: true });
-    expect(request).toBe('1.0001000');
+    const request = '1';
 
     const deps = depsOf({
       passiveWithdraw: vi.fn(async () => ({ hash: 'whash', amount: request })),

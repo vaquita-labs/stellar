@@ -20,7 +20,7 @@ const rawMessage = (err: unknown): string => {
 };
 
 export const isOtpInvalidMessage = (message: string): boolean =>
-  /\botp\b/i.test(message) && /(expired|invalid)/i.test(message);
+  /\b(otp|code)\b/i.test(message) && /(expired|invalid|incorrect|wrong|mismatch)/i.test(message);
 
 export function recoveryErrorKind(err: unknown): RecoveryErrorKind {
   if (typeof err !== 'object' || err === null) return null;

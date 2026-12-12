@@ -1,6 +1,7 @@
 'use client';
 
 import { PageHeader } from '@/core-ui/components/molecules/PageHeader';
+import { formatCalendarDate } from '@/core-ui/helpers/dates';
 import { useIsAuthenticated } from '@/core-ui/hooks/useIsAuthenticated';
 import { useRouter } from 'next/navigation';
 import { ReactNode } from 'react';
@@ -15,18 +16,8 @@ interface LegalLayoutProps {
   children: ReactNode;
 }
 
-const formatDate = (iso: string) => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-};
-
 export function LegalLayout({ title, lastUpdated, backHref, children }: LegalLayoutProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const isAuthenticated = useIsAuthenticated();
 
@@ -55,7 +46,7 @@ export function LegalLayout({ title, lastUpdated, backHref, children }: LegalLay
         {/* Last updated meta */}
         <div className="flex items-center justify-between rounded-2xl bg-white border border-black border-b-2 px-4 py-3">
           <span className="text-xs font-bold uppercase tracking-wider text-gray-500">{t('auth.legal.lastUpdated')}</span>
-          <span className="text-sm font-bold text-black tabular-nums">{formatDate(lastUpdated)}</span>
+          <span className="text-sm font-bold text-black tabular-nums">{formatCalendarDate(lastUpdated, i18n.language)}</span>
         </div>
 
         {/* Body */}

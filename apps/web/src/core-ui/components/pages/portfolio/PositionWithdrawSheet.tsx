@@ -1,6 +1,7 @@
 'use client';
 
 import { formatTokenPrecise, formatUsd } from '@/core-ui/helpers/numbers';
+import { isTransientTxError } from '@/core-ui/helpers/txError';
 import { estimateRewardShare } from '@/core-ui/helpers/rewards';
 import { formatTimeDeposit } from '@/core-ui/helpers/time';
 import { useApyByLockPeriod, useInvalidateAfterMoneyMove, useRestWithdrawal, useTransactions } from '@/core-ui/hooks';
@@ -8,6 +9,7 @@ import { useConfigStore } from '@/core-ui/stores';
 import { DepositResponseDTO } from '@/core-ui/types';
 import { awaitUsdcCredit, readUsdcBalance } from '@/networks/stellar/blendDirect';
 import { isTxPendingError } from '@/networks/stellar/pollarError';
+import { retryStepIfTransient } from '@/networks/stellar/stepRetry';
 import { passiveDeposit } from '@/networks/stellar/vaultDirect';
 import { formatBaseUnits } from '@/networks/stellar/vaultQueries';
 import { Spinner } from '@heroui/react';
@@ -154,14 +156,29 @@ export function PositionWithdrawSheet({
       const receivedBase = await awaitUsdcCredit(walletAddress, token.decimals, balanceBefore, {
         hash: txHash,
       });
-      await passiveDeposit({
-        address: walletAddress,
-        amount: formatBaseUnits(receivedBase, token.decimals),
-        decimals: token.decimals,
-        // Locked → flexible: the same money, moved between Vaquita's own two
-        // products. Counting it as new would double the volume it represents
-        // and pay coins for a move that added nothing.
-        flowKind: 'internal_in',
+      // The provider sometimes drops the request for this second signature
+      // (BUG-041). The withdrawal is already settled, so a dropped request is
+      // tried again a few times, but only while the credit is still sitting
+      // idle in the wallet: if the first try actually landed, the balance is
+      // back where it started and sending it again would deposit twice.
+      const depositAmount = formatBaseUnits(receivedBase, token.decimals);
+      const factor = 10 ** token.decimals;
+      await retryStepIfTransient({
+        attempt: () =>
+          passiveDeposit({
+            address: walletAddress,
+            amount: depositAmount,
+            decimals: token.decimals,
+            // Locked → flexible: the same money, moved between Vaquita's own two
+            // products. Counting it as new would double the volume it represents
+            // and pay coins for a move that added nothing.
+            flowKind: 'internal_in',
+          }),
+        isTransient: isTransientTxError,
+        isStillNeeded: async () => {
+          const balance = await readUsdcBalance(walletAddress, token.decimals);
+          return BigInt(Math.round((balance - balanceBefore) * factor)) >= receivedBase;
+        },
       });
 
       void invalidateAfterMoneyMove();

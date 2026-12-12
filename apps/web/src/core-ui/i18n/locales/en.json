@@ -150,9 +150,55 @@
     "login": {
       "logoAlt": "Vaquita Logo",
       "viewIntroAgain": "View intro again",
-      "signIn": "Sign in",
-      "welcomeSubtitle": "Sign up to start saving securely",
+      "signIn": "Sign in or sign up",
+      "welcomeSubtitle": "Sign in or sign up to start saving securely",
       "welcomeTitle": "Welcome",
+      "sheet": {
+        "title": "Sign in or sign up",
+        "walletsTitle": "Choose your wallet",
+        "passkeyTitle": "Use a passkey",
+        "codeTitle": "Check your email",
+        "emailLabel": "Email",
+        "emailPlaceholder": "you@email.com",
+        "emailInvalid": "Enter a valid email",
+        "orContinueWith": "or continue with",
+        "google": "Continue with Google",
+        "github": "Continue with GitHub",
+        "wallets": "Use a wallet",
+        "passkey": "Use a passkey",
+        "passkeyCreate": "Create a new wallet",
+        "passkeyExisting": "Use an existing wallet",
+        "codeBody": "Enter the 6-digit code we sent to {{email}}",
+        "codeLabel": "6-digit code",
+        "codePlaceholder": "6-digit code",
+        "codeResent": "We sent you a new code.",
+        "resend": "Resend code",
+        "resendIn": "Resend code in {{seconds}} s",
+        "loading": "Getting things ready",
+        "loadErrorTitle": "We could not load the sign in options",
+        "loadErrorBody": "Check your connection and try again.",
+        "busy": {
+          "sending": "Sending your code",
+          "verifying": "Checking your code",
+          "opening": "Opening the sign in window",
+          "connecting": "Connecting your wallet",
+          "confirmWallet": "Confirm in your wallet",
+          "passkey": "Waiting for your passkey",
+          "creatingWallet": "Creating your wallet",
+          "signingIn": "Signing you in"
+        },
+        "errors": {
+          "sendFailed": "We could not send the code. Check your email address and try again.",
+          "resendFailed": "We could not send a new code. Try again in a moment.",
+          "codeInvalid": "That code is not valid or has expired. Check it or ask for a new one.",
+          "verifyFailed": "We could not check the code. Try again in a moment.",
+          "walletNotInstalled": "That wallet is not installed on this device.",
+          "walletFailed": "We could not connect your wallet. Try again.",
+          "passkeyFailed": "We could not use your passkey. Try again.",
+          "timeout": "This took too long. Try again.",
+          "generic": "Something went wrong. Try again."
+        }
+      },
       "legalNotice": "By continuing you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>, and confirm you have read the <risk>Risk Disclosure</risk>."
     },
     "privacy": {
@@ -170,6 +216,7 @@
         "social": "<b>Social and gameplay data.</b> Who you follow and who follows you, likes given and received on your 3D world, referral relationships, badges, streaks, experience, in-app rewards, your world layout and inventory, and your notifications.",
         "device": "<b>Device and technical data.</b> When you connect, we record a session identifier along with your browser user agent, platform and language. If you enable push notifications, we store the push endpoint your browser's push service issues and its encryption keys.",
         "diagnostics": "<b>Diagnostics.</b> We collect application error and diagnostic events so we can detect and fix faults. These can include your wallet address and transaction details where those are part of the fault being reported.",
+        "usage": "<b>Usage data and session recordings.</b> We record how the app is used: clicks, navigation between screens and screen layout. We use this to find and fix errors and to improve the app. Everything you type and all text shown on screen, including balances, wallet addresses and email addresses, is hidden before it leaves your device, and QR codes are not recorded. When you are signed in, this data is linked to your profile and wallet address. Recordings are kept for a limited period and then discarded.",
         "kyc": "<b>Identity verification.</b> If you use a fiat on-ramp or off-ramp, our partner collects the identity information their regulator requires — which may include your full name, email address, tax identification number, identity documents, and bank, Pix or PSE details. That is collected by the partner, on their systems, under their privacy policy. We receive the resulting status, not your documents."
       },
       "use": {
@@ -184,10 +231,11 @@
       "share": {
         "heading": "4. Who we share it with",
         "intro": "We do not sell your personal information. We share it with the following providers, each only for the purpose listed:",
-        "pollar": "<b>Pollar</b> — login and wallet infrastructure. If you sign in with an email or social login, Pollar creates and operates a wallet on your behalf and holds its keys. Pollar also runs our fiat off-ramp and collects the identity and bank details described above.",
+        "pollar": "<b>Pollar</b> — login and wallet infrastructure. If you sign in with an email or social login, Pollar creates your wallet. Each transaction needs two approvals, one from your device and one from Pollar's systems, unless you chose to sign with your device alone. Pollar can also help you recover the wallet. A wallet created before wallets moved to devices is held by Pollar until you move it. Pollar also runs our fiat on-ramp and off-ramp and collects the identity and bank details described above.",
         "anclap": "<b>Anclap</b> — fiat on-ramp and off-ramp for local currencies, over the Stellar SEP-24 and SEP-12 standards. Anclap performs its own identity verification in a window it hosts.",
         "ably": "<b>Ably</b> — realtime message delivery for live updates and diagnostic events.",
-        "infra": "<b>Our own infrastructure.</b> The database and product analytics run on servers we control.",
+        "infra": "<b>Our own infrastructure.</b> The database runs on servers we control.",
+        "analytics": "<b>PostHog</b> — product analytics and session recording. It receives the usage events and the masked session recordings described above, on servers in the United States.",
         "observability": "<b>Grafana Cloud</b> — server log and metric storage, used for uptime monitoring and fault diagnosis.",
         "push": "<b>Push services</b> — your browser's push provider, such as Google or Apple, delivers push notifications to your device.",
         "qr": "<b>QR rendering</b> — when you open the share sheet, the link being encoded is sent to a third-party QR image service.",
@@ -202,14 +250,15 @@
       },
       "transfers": {
         "heading": "6. International transfers",
-        "body": "We serve users in several countries, and some of our providers store data outside your country of residence — in particular, our log and metric storage is located in the United States. Where the law requires it, we rely on the appropriate safeguards for those transfers."
+        "body": "We serve users in several countries, and some of our providers store data outside your country of residence — in particular, our log and metric storage and our analytics provider are located in the United States. Where the law requires it, we rely on the appropriate safeguards for those transfers."
       },
       "storage": {
         "heading": "7. Cookies and local storage",
-        "intro": "The Vaquita app sets no advertising or tracking cookies of its own. It does store the following in your browser:",
+        "intro": "The Vaquita app sets no advertising cookies. It does store the following in your browser:",
         "session": "Your wallet session token, which keeps you signed in.",
         "cache": "A cache of recently loaded app data, so screens open instantly.",
         "prefs": "Your preferences and interface state — language, whether balances are hidden, and which prompts you have dismissed.",
+        "analytics": "An identifier from our product analytics, kept in a cookie of our own domain and in local storage. It recognises your visits and, once you sign in, links them to your profile.",
         "thirdParty": "Embedded third-party content, such as the tutorial walkthroughs, may set its own cookies, which we do not control."
       },
       "retention": {
@@ -268,13 +317,13 @@
         "heading": "4. Your wallet and custody",
         "intro": "How your funds are held depends on how you signed in:",
         "self": "<b>Self-custody wallet.</b> If you connect your own wallet, you hold your keys. We never have access to them, and we cannot move, freeze or recover your funds.",
-        "managed": "<b>Managed wallet.</b> If you sign in with an email or social login, a wallet is created and operated for you by our infrastructure partner, who holds the keys and signs transactions on your instruction. We do not hold those keys either, but you are relying on that partner rather than on your own key custody.",
+        "managed": "<b>Wallet created for you.</b> If you sign in with an email or social login, our infrastructure partner creates a wallet for you. Each transaction needs two approvals, one from your device and one from the partner, unless you chose to sign with your device alone. A wallet created before wallets moved to devices is held by the partner until you move it. We never hold your keys, but you rely on your device and on that partner rather than only on your own key custody.",
         "responsibility": "You are responsible for keeping your login credentials, recovery method and device secure. On-chain transactions are irreversible: we cannot reverse, cancel or refund one, and funds sent to a wrong address cannot be recovered."
       },
       "deposits": {
         "heading": "5. Deposits, lock periods and rewards",
-        "lock": "When you deposit, you choose a lock period. Your principal is returned when you withdraw.",
-        "early": "If you withdraw before the end of your lock period, you forfeit the interest earned on that deposit. Forfeited interest goes to the reward pool, less a protocol fee.",
+        "lock": "When you deposit, you choose either flexible savings, which has no lock period, or a fixed term with a lock period. Your principal is returned when you withdraw.",
+        "early": "If you withdraw a fixed-term deposit before the end of its lock period, you forfeit the interest earned on that deposit. Forfeited interest goes to the reward pool, less a protocol fee. Flexible savings has no penalty.",
         "onTime": "If you hold to maturity, you receive your principal, the yield earned, and a proportional share of the reward pool.",
         "variable": "Yields are variable, are generated by third-party protocols, and are never guaranteed. Any rate shown in the app is an estimate; the final amount is determined at withdrawal.",
         "noInsurance": "Deposits into Vaquita are not bank deposits. They are not insured or guaranteed by the FDIC, by any deposit guarantee scheme, or by any government or private insurer. You may lose some or all of your funds.",
@@ -353,7 +402,7 @@
       },
       "lock": {
         "heading": "6. Lock periods and early withdrawal",
-        "body": "When you deposit you commit to a lock period. If you withdraw before it ends, you forfeit the interest earned on that deposit; it is redistributed to users who held to maturity, less a protocol fee. Your principal is returned, but your funds are illiquid in the meantime and there is no secondary market for a locked position."
+        "body": "A lock period applies only to fixed-term deposits. When you make one, you commit to its lock period. If you withdraw before it ends, you forfeit the interest earned on that deposit; it is redistributed to users who held to maturity, less a protocol fee. Your principal is returned, but your funds are illiquid in the meantime and there is no secondary market for a locked position. Flexible savings has no lock period and no penalty: you can withdraw at any time."
       },
       "stablecoin": {
         "heading": "7. Stablecoin risk",
@@ -365,7 +414,7 @@
       },
       "custody": {
         "heading": "9. Wallet and key risk",
-        "body": "If you use a self-custody wallet, losing your keys or recovery phrase means losing your funds permanently — no one can restore them. If you use a managed wallet, you depend on our infrastructure partner remaining available and secure. On-chain transactions cannot be reversed, and funds sent to a wrong address cannot be recovered."
+        "body": "If you use a self-custody wallet, or chose to sign with your device alone, losing your keys, your device or your recovery method means losing your funds permanently — no one can restore them. If you use a wallet created for you with an email or social login, you depend on your device and on our infrastructure partner remaining available and secure. On-chain transactions cannot be reversed, and funds sent to a wrong address cannot be recovered."
       },
       "regulatory": {
         "heading": "10. Regulatory and tax risk",
@@ -542,7 +591,7 @@
     "processingShort": "Processing",
     "receive": {
       "title": "Deposit",
-      "subtitle": "Send USDC on Stellar to this address. It will show up in your balance, ready to invest.",
+      "subtitle": "Send USDC on Stellar to this address. It will show up in your wallet, ready to invest.",
       "addressLabel": "Your address",
       "copy": "Copy",
       "copyAria": "Copy address",
@@ -1300,7 +1349,12 @@
       "savedToast": "Vaquitag saved",
       "subtitle": "This is your vaquitag: the name other savers see, and the invite code you share. You can change it later in your profile.",
       "title": "Choose your vaquitag",
-      "walletPreparing": "Your wallet is still being created. You can pick a vaquitag now; we save it as soon as the account is ready."
+      "walletPreparing": "Your wallet is still being created. You can pick a vaquitag now; we save it as soon as the account is ready.",
+      "holdRecovery": "Your vaquitag is not saved yet. Protect your wallet first and we save it right after.",
+      "saveDeclined": "Your vaquitag is not saved yet because the sign-in was not confirmed. Try again and confirm it.",
+      "saveUnavailable": "We could not save your vaquitag yet because your wallet is not ready. Nothing was lost. Try again in a moment.",
+      "protectWallet": "Protect your wallet",
+      "tryAgain": "Try again"
     }
   },
   "privacy": {
@@ -1902,7 +1956,7 @@
           "q": "What are monthly badges?"
         },
         "custody": {
-          "a": "No. Vaquita is fully non-custodial. Your funds live in smart contracts and only you, with your wallet keys, can move them. We never see or touch your private keys.",
+          "a": "No. Vaquita never holds your money or your keys. Your funds live in smart contracts and move only with your approval. We never see or touch your private keys.",
           "q": "Does Vaquita hold my money?"
         },
         "streak": {
@@ -1918,7 +1972,7 @@
           "q": "What is Vaquita?"
         },
         "withdraw": {
-          "a": "If you chose a flexible lock period (0 days), yes. Locked deposits release after their term ends. Withdrawing before the term is not supported in this version.",
+          "a": "If you chose a flexible lock period (0 days), yes. Term deposits are released when their term ends. You can also withdraw a term deposit early, but you give up the interest earned so far, which goes to the people who stay until the end, less a small protocol fee. You always get back everything you put in.",
           "q": "Can I withdraw my money anytime?"
         }
       },
@@ -2413,9 +2467,8 @@
       "getAssets": "Get assets",
       "network": "Network",
       "receive": "Receive",
-      "selfCustodyDescription": "Vaquita never holds your keys. On-chain transfers will be enabled in an upcoming release.",
-      "selfCustodyDescriptionSend": "Vaquita never holds your keys.",
-      "selfCustodyTitle": "Self-custody wallet",
+      "selfCustodyDescriptionSend": "Vaquita never holds your keys. With your own wallet, only you hold them. With email or social login, every transaction is approved by your device and by our wallet partner, unless you chose to sign with your device alone.",
+      "selfCustodyTitle": "Your wallet and your keys",
       "send": "Send",
       "title": "Wallet",
       "transferAssets": "Transfer assets",
@@ -2527,12 +2580,12 @@
     "card": {
       "title": "Get a card",
       "yourCard": "Your card",
-      "providerCard": "a {{name}} card",
+      "vaquitaCard": "Vaquita card",
       "start": "Start",
       "continue": "Continue",
       "unavailable": "Cards are not available in this app.",
       "unavailableNow": "Cards are not available right now. Try again later.",
-      "intro": "Get {{card}} funded from your wallet. First you verify your identity; it takes a few minutes.",
+      "intro": "Get the Vaquita card, topped up from your wallet. First you verify your identity. It takes a few minutes.",
       "stepsProgress": "{{done}} of {{total}} steps done",
       "blocked": {
         "registry-review": "Your details are under review.",
@@ -2761,6 +2814,7 @@
     "amountLabel": "Amount",
     "available": "Available",
     "exceedsBalance": "That's more than you have available.",
+    "exceedsBalanceWallet": "That's more than you have in savings. The money in your wallet can't be sent from here.",
     "confirm": {
       "title": "Confirm withdrawal"
     },
@@ -2804,12 +2858,13 @@
     "selectAccount": "Select account",
     "selectUsername": "Select user",
     "searchUsername": "Search vaquitag",
+    "savedAsUsername": "Saved as vaquitag",
     "success": {
       "subtitle": "Your funds are on their way to {{label}}.",
       "title": "Withdrawal sent!"
     },
     "blendLeftover": "In Blend",
-    "inWallet": "In your wallet",
+    "inWallet": "{{amount}} in your wallet, outside your savings",
     "withdrawFromBlend": "Withdraw from Blend",
     "withdrawing": "Withdrawing…",
     "blendBorrow": "Repay your Blend borrow first",
@@ -3052,7 +3107,7 @@
       "single": "{{name}} sent you",
       "several": "You received {{count}} payments while you were away.",
       "total": "Total",
-      "inBalance": "It is already in your balance.",
+      "inBalance": "It is in your wallet and ready to start earning.",
       "viewWallet": "View wallet",
       "gotIt": "Got it"
     }
@@ -3136,6 +3191,11 @@
     "devices": "Devices",
     "devicesHelp": "Every device that can sign with this wallet.",
     "thisDevice": "This device",
+    "deviceLabels": {
+      "onboarding": "Device used at sign-up",
+      "email": "Recovered by email",
+      "passkey": "Recovered with a passkey"
+    },
     "aDevice": "A device",
     "wantsToJoin": "{{label}} wants to join this wallet",
     "approve": "Approve",
@@ -3167,7 +3227,7 @@
     "reject": "Reject",
     "verifying": "Checking on this device…",
     "verified": "Checked on this device. This is exactly what gets signed.",
-    "notVerified": "This device could not verify the request, so it will not be approved. {{reason}}",
+    "notVerified": "This device could not verify the request, so it will not be approved.",
     "deviceNotLinked": "This device is not part of your wallet yet, so it cannot approve. Add it from a device that is, with your passkey or your email.",
     "linkDevice": "Link this device",
     "expired": "This request expired. Start the operation again.",
@@ -3177,12 +3237,12 @@
     "approved": "Approved",
     "approvedPending": "Approved. It finishes processing in a few seconds.",
     "rejected": "Rejected. Nothing was signed.",
-    "failed": "It could not be completed. {{reason}}",
+    "failed": "It could not be completed. Nothing was lost. Try again.",
     "nothingWaiting": "Nothing waits for your approval",
     "nothingWaitingBody": "Whatever your wallet had to sign is already done.",
     "account": {
       "title": "Get your wallet ready",
-      "body": "To receive this way, your wallet needs one more setup step. It happens once and moves no funds."
+      "body": "Your wallet will be able to receive digital dollars. It happens once and moves no funds."
     },
     "identity": {
       "title": "Confirm it is you",
@@ -3190,7 +3250,9 @@
     },
     "trust": {
       "title": "Enable {{asset}} in your wallet",
-      "body": "Your wallet accepts {{asset}} once, so it can receive it. It moves no funds."
+      "body": "Your wallet will be able to receive {{asset}}. It happens once and moves no funds.",
+      "usdcBody": "Your wallet will be able to receive digital dollars. It happens once and moves no funds.",
+      "arsBody": "Your wallet will be able to receive Argentine pesos from your bank. It happens once and moves no funds."
     },
     "send": {
       "title": "Confirm this transfer",
@@ -3244,6 +3306,7 @@
       "body": "Your friends save, your APY grows."
     },
     "earnedTotal": "{{amount}} so far",
+    "earningsEstimated": "Estimated: we had no balance reading on this period, so the figure is an estimate that can still be adjusted.",
     "earningsFailed": "We could not read your earnings. Pull to refresh.",
     "earningsSoon": "Soon you will see here what your savings earn, day by day.",
     "activity": {
@@ -3329,7 +3392,7 @@
     },
     "trust": {
       "title": "Enable an asset in your wallet",
-      "body": "Your wallet accepts it once, so it can receive it. It moves no funds."
+      "body": "Your wallet will be able to receive this asset. It happens once and moves no funds."
     },
     "swap": {
       "title": "Exchange",

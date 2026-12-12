@@ -9,11 +9,12 @@ import {
   getVaultShares,
   getVaultTotals,
   getVaultUsdcForShares,
-  usdcToShares,
+  simulateVaultWithdrawCredit,
   WITHDRAW_SLIPPAGE_BPS,
   type DefindexVaultConfig,
 } from './vaultQueries';
 import { parseVaultError } from './vaultError';
+import { planWithdrawShares } from './withdrawAmounts';
 
 export interface PassiveDepositInput {
   address: string;
@@ -183,9 +184,16 @@ export const vaultWithdrawUsdc = async ({
   if (usdcRaw <= 0n) throw new Error('Amount must be greater than zero');
 
   const { totalSupply, totalManaged } = await getVaultTotals(config);
-  let shares = usdcToShares(usdcRaw, totalSupply, totalManaged);
   const balance = await getVaultShares(config, address);
-  if (shares > balance) shares = balance;
+  // Burn the fewest shares whose simulated credit covers the amount, so what
+  // leaves savings equals what the caller asked for (see `planWithdrawShares`).
+  const shares = await planWithdrawShares({
+    usdcRaw,
+    totalSupply,
+    totalManaged,
+    balance,
+    simulateCredit: (s) => simulateVaultWithdrawCredit(config, address, s),
+  });
   if (shares <= 0n) throw new Error('Amount is too small to withdraw');
 
   return submitVaultWithdraw(config, address, shares, applySlippageFloor(usdcRaw, WITHDRAW_SLIPPAGE_BPS));

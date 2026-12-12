@@ -7,6 +7,7 @@ import {
   sendError,
   sendSuccess,
 } from '@vaquita/shared';
+import { requireWalletSession } from '../../lib/walletAuth';
 
 const router = Router();
 
@@ -29,7 +30,7 @@ const router = Router();
  * 200 { rows: [ { walletAddress, nickname, avatarConfig, badges, streak, experience, coins } ],
  *       total, limit, offset, hasMore, networkName }
  */
-router.get('/wallet/:walletAddress', async (req, res) => {
+router.get('/wallet/:walletAddress', requireWalletSession, async (req, res) => {
   const { walletAddress } = req.params;
   const seed = String(req.query?.seed ?? '').trim() || 'default';
   const limitRaw = Number(req.query?.limit);

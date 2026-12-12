@@ -70,6 +70,31 @@ const POLLAR_CODE_KEYS: Record<string, { key: string; fallback: string } | null>
 
 const POLLAR_CODE_RE = /\b(TX_[A-Z_]+|OPERATION_BLOCKED)\b/;
 
+const USER_REJECTION_RE =
+  /declin|user rejected|rejected by (the )?user|denied|cancell?ed|user cancel|dismiss|not allowed|notallowed|was not allowed|abort|user closed|closed the (popup|window|modal)|operation either timed out/i;
+
+// The request never got an answer the browser could read (offline, dropped, or
+// a reply without CORS headers). Deliberately narrower than the "network"
+// message above: "The network rejected the transaction" is a verdict, not a
+// connection failure, and must not read as retryable.
+const TRANSIENT_FETCH_RE = /failed to fetch|networkerror|network request failed|load failed|cors|fetch|econnreset|econnrefused|offline|dns|connection (was )?(lost|closed|reset|refused)/i;
+
+/**
+ * A failure that says nothing about the transaction itself: the request to the
+ * provider did not come back. Safe to try the same step again, provided the
+ * caller first checks the step did not land. Never true for a user's refusal,
+ * a still-confirming transaction, or any verdict from the chain or contract.
+ */
+export const isTransientTxError = (error: unknown): boolean => {
+  if (isTxPendingError(error) || isPollarTxError(error) || isVaultContractError(error) || isWithdrawPaymentError(error)) {
+    return false;
+  }
+  const raw = typeof error === 'string' ? error : ((error as { message?: string })?.message ?? '');
+  if (!raw || USER_REJECTION_RE.test(raw)) return false;
+  if (POLLAR_CODE_RE.test(raw) || /Error\(Contract,/.test(raw)) return false;
+  return TRANSIENT_FETCH_RE.test(raw);
+};
+
 /**
  * Convierte un error de transacción (que puede venir como un `HostError` enorme
  * con todo el event log, o un genérico tipo "Pollar withdraw failed") en un
@@ -147,11 +172,7 @@ export const humanizeTxError = (
   //    "rechazan", y eso no es una cancelación del usuario.
   //  - smart/passkey (WebAuthn): DOMException NotAllowedError, "operation either
   //    timed out or was not allowed", AbortError → "aborted".
-  if (
-    /declin|user rejected|rejected by (the )?user|denied|cancell?ed|user cancel|dismiss|not allowed|notallowed|was not allowed|abort|user closed|closed the (popup|window|modal)|operation either timed out/i.test(
-      raw,
-    )
-  ) {
+  if (USER_REJECTION_RE.test(raw)) {
     return { title: tr('txError.rejected', 'You cancelled the signature. No changes were made.'), raw };
   }
 

@@ -166,8 +166,9 @@ export function TransactionDetailsPage({ transactionId }: { transactionId: strin
         : transaction.early
           ? t('transactions.kind.withdrawEarly', 'Withdrawn early')
           : t('transactions.kind.withdraw', 'Withdrawn from a term');
-  // A transfer keeps the money inside Vaquita: no sign, neutral color.
-  const sign = kind === 'withdraw' ? '+' : kind === 'deposit' ? '−' : '';
+  // Moving money into the user's own savings or a term keeps it theirs: no
+  // sign, neutral color. Only money coming back out of a term reads as a plus.
+  const sign = kind === 'withdraw' ? '+' : '';
   const walletLabel = t('transactions.details.wallet', 'Your wallet');
   const savingsLabel = t('transactions.details.savings', 'Savings');
   const positionLabel = t('transactions.details.position', '{{term}} term', { term });

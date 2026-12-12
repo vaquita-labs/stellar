@@ -8,6 +8,7 @@ import type {
 } from '../../types';
 import { isTokenUsable } from './readiness';
 import { DEFAULT_LEGAL_POLICY_VERSION } from '../legal';
+import { toAppLanguage } from '../releaseNotes';
 
 /**
  * Coerces a `{ id, label, hint? }[]` Json column into a typed option list,
@@ -29,8 +30,13 @@ const toOptionList = <T extends { id: string; label: string; hint?: string }>(
 const toCurrencies = (value: unknown): ProjectConfigCurrencyDTO[] =>
   toOptionList<ProjectConfigCurrencyDTO>(value);
 
+/**
+ * Only languages the app ships texts for: the column is hand-edited and may
+ * still list one (Italian) whose texts do not exist, which the selector would
+ * offer and then leave the app unchanged.
+ */
 const toLanguages = (value: unknown): ProjectConfigLanguageDTO[] =>
-  toOptionList<ProjectConfigLanguageDTO>(value);
+  toOptionList<ProjectConfigLanguageDTO>(value).filter((language) => toAppLanguage(language.id) !== null);
 
 const HTTPS_RE = /^https:\/\//;
 
