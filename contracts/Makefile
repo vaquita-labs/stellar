@@ -23,6 +23,10 @@ all: test
 test: build-all
 	cargo test --workspace
 
+# Replay a 30-day deposit against a captured DeFindex vault.
+test-defindex: build
+	cargo test --locked --manifest-path tests/defindex/Cargo.toml
+
 # --remap-path-prefix: avoid HTML mirroring absolute paths (coverage/Users/.../projects/...).
 coverage:
 	cargo llvm-cov --workspace --all-features --remap-path-prefix \

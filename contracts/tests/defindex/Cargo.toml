@@ -1,0 +1,15 @@
+[package]
+name = "vaquita-defindex-replay"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Run the Protocol 30 host separately from the contract's SDK 22 workspace.
+[workspace]
+
+[dev-dependencies]
+kanatoko = { version = "30.1.1", features = ["capture"] }
+
+[[test]]
+name = "withdraw"
+path = "withdraw.rs"
