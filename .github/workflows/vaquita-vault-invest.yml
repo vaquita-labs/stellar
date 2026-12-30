@@ -19,9 +19,8 @@ on:
           - staging
           - prod
       strategy_address:
-        description: Strategy contract to invest into
+        description: Strategy contract to invest into (an active one from the vault's get_assets)
         required: true
-        default: CDB2WMKQQNVZMEBY7Q7GZ5C7E7IAFSNMZ7GGVD6WKTCEWK7XOIAVZSAP
         type: string
       invest_all_idle:
         description: Invest the vault's entire idle balance (ignores 'amount')

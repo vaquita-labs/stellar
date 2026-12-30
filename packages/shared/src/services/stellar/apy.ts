@@ -4,16 +4,17 @@ import { cached, firstElement } from '../../helpers';
 import type { Network, TokenNetwork } from '../../types';
 import { fetchDefindexVaultApy, stellarNetworkNameToDefindexHttpNetwork } from './defindexApy';
 import { readVaultApySnapshot, writeVaultApySnapshot } from './vaultApySnapshot';
+import { fetchVaultOnChainApy } from './vaultOnChainApy';
 import { sampleVaultTvl } from './vaultTvlSnapshot';
 import { getPeriodData } from './stellar-sdk';
 
 const SECONDS_PER_MONTH_30D = 60 * 60 * 24 * 30;
 
 /**
- * The vault APY is a 7-day annualised figure, so it barely moves minute to
- * minute; ten minutes of staleness is invisible to users and keeps this well
- * clear of DeFindex's rate limit. A failed lookup is retried far sooner so a
- * transient error does not linger.
+ * The rate follows the lending market's utilization, which drifts over hours;
+ * ten minutes of staleness is invisible to users and keeps this well clear of
+ * the RPC's and DeFindex's rate limits. A failed lookup is retried far sooner so
+ * a transient error does not linger.
  */
 const VAULT_APY_TTL_MS = 10 * 60 * 1000;
 const VAULT_APY_NEGATIVE_TTL_MS = 30 * 1000;
@@ -57,7 +58,8 @@ export type VaultApyPayload = {
 };
 
 /**
- * The DeFindex vault's APY for this token.
+ * The DeFindex vault's APY for this token: the rate it earns now, read on-chain,
+ * or DeFindex's 7-day average when that read fails.
  *
  * One vault backs both sides of the product — the pool forwards locked funds into
  * it, and the flexible balance is supplied to it directly — so this single rate
@@ -68,8 +70,8 @@ export type VaultApyPayload = {
  * failed read is never presented as a real rate.
  *
  * Cached per vault for `VAULT_APY_TTL_MS`, shared across both callers and
- * deduplicated across concurrent requests, so the DeFindex API sees roughly one
- * call per vault per TTL regardless of traffic. While DeFindex is failing the
+ * deduplicated across concurrent requests, so upstream sees roughly one
+ * lookup per vault per TTL regardless of traffic. While both sources fail the
  * last known rate is served rather than 0, first from memory and — on a cold
  * process, where memory has nothing — from the `vault_apy_snapshots` table.
  */
@@ -87,12 +89,14 @@ export const getVaultApy = async (network: Network, tokenNetworkData: TokenNetwo
   const read = await cached<VaultApyRead | null>(
     `defindex:apy:${defindexNet}:${vaultAddress}`,
     async () => {
-      const live = await fetchDefindexVaultApy({
-        host: apiServicesEnv.DEFINDEX_API_HOST,
-        apiKey: apiServicesEnv.DEFINDEX_API_KEY,
-        vaultAddress,
-        network: defindexNet,
-      });
+      const live =
+        (await fetchVaultOnChainApy(vaultAddress)) ??
+        (await fetchDefindexVaultApy({
+          host: apiServicesEnv.DEFINDEX_API_HOST,
+          apiKey: apiServicesEnv.DEFINDEX_API_KEY,
+          vaultAddress,
+          network: defindexNet,
+        }));
       if (live != null) {
         // Best-effort, not awaited: refreshing the durable floor must not slow
         // down or fail a request that already has its answer.

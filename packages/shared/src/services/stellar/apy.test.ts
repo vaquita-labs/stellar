@@ -4,6 +4,7 @@ import { clearCached } from '../../helpers';
 import type { Network, TokenNetwork } from '../../types';
 import { fetchDefindexVaultApy } from './defindexApy';
 import { readVaultApySnapshot, writeVaultApySnapshot } from './vaultApySnapshot';
+import { fetchVaultOnChainApy } from './vaultOnChainApy';
 import { getVaultApy } from './apy';
 
 vi.mock('./defindexApy', async (importOriginal) => ({
@@ -11,12 +12,15 @@ vi.mock('./defindexApy', async (importOriginal) => ({
   fetchDefindexVaultApy: vi.fn(),
 }));
 
+vi.mock('./vaultOnChainApy', () => ({ fetchVaultOnChainApy: vi.fn() }));
+
 vi.mock('./vaultApySnapshot', () => ({
   VAULT_APY_SNAPSHOT_MAX_AGE_MS: 86_400_000,
   readVaultApySnapshot: vi.fn(),
   writeVaultApySnapshot: vi.fn().mockResolvedValue(undefined),
 }));
 
+const fetchOnChain = vi.mocked(fetchVaultOnChainApy);
 const fetchApy = vi.mocked(fetchDefindexVaultApy);
 const readSnapshot = vi.mocked(readVaultApySnapshot);
 const writeSnapshot = vi.mocked(writeVaultApySnapshot);
@@ -32,12 +36,32 @@ beforeEach(() => {
   clearCached();
   vi.useFakeTimers();
   vi.setSystemTime(0);
+  fetchOnChain.mockResolvedValue(null);
   readSnapshot.mockResolvedValue(null);
   writeSnapshot.mockResolvedValue(undefined);
 });
 
 describe('getVaultApy', () => {
-  it('returns the live rate and refreshes the snapshot', async () => {
+  it('prefers the on-chain rate and skips DeFindex', async () => {
+    fetchOnChain.mockResolvedValue(4.7);
+
+    await expect(getVaultApy(network, token)).resolves.toEqual({
+      protocolApy: 4.7,
+      lendingMarketName: 'DeFindex',
+    });
+    expect(fetchApy).not.toHaveBeenCalled();
+    expect(writeSnapshot).toHaveBeenCalledWith('testnet', 'CVAULT', 4.7);
+  });
+
+  it('shows an on-chain 0% as it is, without asking DeFindex', async () => {
+    fetchOnChain.mockResolvedValue(0);
+    fetchApy.mockResolvedValue(5.25);
+
+    await expect(getVaultApy(network, token)).resolves.toMatchObject({ protocolApy: 0 });
+    expect(fetchApy).not.toHaveBeenCalled();
+  });
+
+  it('falls back to DeFindex and refreshes the snapshot', async () => {
     fetchApy.mockResolvedValue(5.25);
 
     await expect(getVaultApy(network, token)).resolves.toEqual({
