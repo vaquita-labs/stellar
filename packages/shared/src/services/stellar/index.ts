@@ -4,6 +4,7 @@ export * from './blend';
 export * from './defindexApy';
 export * from './networkName';
 export * from './vaultApySnapshot';
+export * from './vaultOnChainApy';
 export * from './vaultTvlSnapshot';
 export * from './defindexVault';
 export * from './stellar-sdk';

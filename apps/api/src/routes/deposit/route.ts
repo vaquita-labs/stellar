@@ -404,7 +404,7 @@ router.get('/network/:networkName/token/:tokenSymbol/lockPeriod/:lockPeriod/apy'
 
   let response: Record<string, unknown> = {};
   if (isStellarNetworkName(networkData.name)) {
-    // Headline protocolApy: DeFindex HTTP API (+ on-chain period for vaquitaApy).
+    // Headline protocolApy: the vault's current on-chain rate (+ on-chain period for vaquitaApy).
     // Locked funds are forwarded to the DeFindex vault by the pool contract, so the
     // vault's own APY is the rate that describes them; per-deposit yield is the
     // share/NAV read in `getBlendInterest`.
